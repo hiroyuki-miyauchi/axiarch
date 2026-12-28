@@ -12,7 +12,7 @@ import sys
 
 sys.dont_write_bytecode = True
 from axiarch_state import inside, read_json, markdown_prose_lines
-from axiarch_hook import codex_command
+from axiarch_hook import codex_command, antigravity_command
 
 
 HOOK_CONTRACTS = {
@@ -40,18 +40,37 @@ def declared_matches(matcher, event, targets):
     return set(matcher.split('|')) & set(targets)
 
 
-def declared_script(handler, root, script):
+def declared_script(handler, root, script, *, allow_default_type=False, agent=None, agy_event=None):
     """Accept direct script/bash invocations only, without executing commands."""
-    if not isinstance(handler, dict) or handler.get('type') != 'command':
+    if not isinstance(handler, dict):
+        return False
+    handler_type = handler.get('type', 'command') if allow_default_type else handler.get('type')
+    if handler_type != 'command':
         return False
     if handler.get('async', False) is not False or handler.get('if') not in (None, ''):
         return False
     command = handler.get('command')
     if not isinstance(command, str) or any(ord(c) < 32 or ord(c) == 127 for c in command):
         return False
-    if command == codex_command(script) and 'args' not in handler:
-        path = inside(root, 'axiarch-scripts/' + script)
-        return path.is_file() and os.access(path, os.R_OK)
+    def _valid_script_path(rel_path, require_exec=False):
+        try:
+            path = inside(root, rel_path)
+        except (OSError, ValueError):
+            return False
+        mode = os.R_OK | os.X_OK if require_exec else os.R_OK
+        return not path.is_symlink() and path.is_file() and os.access(path, mode)
+
+    if agent == 'antigravity':
+        if command != antigravity_command(script, event=agy_event) or 'args' in handler:
+            return False
+        return _valid_script_path('axiarch-scripts/' + script)
+    portable_expected = ()
+    if agent == 'codex':
+        portable_expected = (codex_command(script),)
+    elif agent is None:
+        portable_expected = (codex_command(script), antigravity_command(script, event=agy_event))
+    if command in portable_expected and 'args' not in handler:
+        return _valid_script_path('axiarch-scripts/' + script)
     if 'args' in handler:
         args = handler['args']
         if not isinstance(args, list) or any(not isinstance(arg, str) for arg in args):
@@ -80,8 +99,91 @@ def declared_script(handler, root, script):
             accepted.add(prefix + '/' + relative)
     if words[0] not in accepted:
         return False
-    path = inside(root, relative)
-    return path.is_file() and os.access(path, os.R_OK if via_bash else os.R_OK | os.X_OK)
+    return _valid_script_path(relative, require_exec=not via_bash)
+
+
+def _inspect_antigravity_hooks(root, events):
+    relative = '.agents/hooks.json'
+    path = root / relative
+    if not path.exists() and not path.is_symlink():
+        return []
+    data = read_json(inside(root, relative))
+    active_specs = []
+    structural_issues = []
+    if not data:
+        structural_issues.append('expected at least one named hook object')
+    for hook_name, spec in data.items():
+        if not isinstance(spec, dict):
+            structural_issues.append(f'hook {hook_name}: expected an object')
+            continue
+        enabled = spec.get('enabled', True)
+        if not isinstance(enabled, bool):
+            structural_issues.append(f'hook {hook_name}: enabled must be a boolean')
+            continue
+        if enabled:
+            active_specs.append((hook_name, spec))
+    if not active_specs and not structural_issues:
+        structural_issues.append('all named hooks are disabled')
+
+    mapping = {
+        'SessionStart': ('axiarch-init-task-md.sh', 'SessionStart', False, ('session',)),
+        'UserPromptSubmit': ('axiarch-boot-reminder.sh', 'PreInvocation', False, ('invocation',)),
+        'PreToolUse': ('axiarch-protect-antifull.sh', 'PreToolUse', True, ('write_file', 'write_to_file')),
+        'PostToolUse': ('axiarch-diff-guard.sh', 'PostToolUse', True,
+                        ('write_file', 'edit_file', 'write_to_file', 'replace_file_content', 'multi_replace_file_content')),
+    }
+    reports = []
+    for name in events:
+        script, agy_event, grouped, targets = mapping[name]
+        issues = list(structural_issues)
+        covered = set()
+        post_invocation_ok = name != 'PostToolUse'
+        for hook_name, spec in active_specs:
+            entries = spec.get(agy_event)
+            if entries is not None:
+                if not isinstance(entries, list):
+                    issues.append(f'hook {hook_name} {agy_event}: expected an array')
+                elif grouped:
+                    for index, group in enumerate(entries):
+                        if not isinstance(group, dict) or not isinstance(group.get('hooks'), list):
+                            issues.append(f'hook {hook_name} {agy_event}[{index}]: expected matcher/hooks group')
+                            continue
+                        matcher = group.get('matcher', '')
+                        if not isinstance(matcher, str) or any(not isinstance(h, dict) for h in group['hooks']):
+                            issues.append(f'hook {hook_name} {agy_event}[{index}]: malformed matcher/handler')
+                            continue
+                        if any(declared_script(h, root, script, allow_default_type=True, agent='antigravity', agy_event=agy_event) for h in group['hooks']):
+                            covered.update(declared_matches(matcher, agy_event, targets))
+                else:
+                    for index, handler in enumerate(entries):
+                        if not isinstance(handler, dict):
+                            issues.append(f'hook {hook_name} {agy_event}[{index}]: expected handler object')
+                            continue
+                        if declared_script(handler, root, script, allow_default_type=True, agent='antigravity', agy_event=agy_event):
+                            covered.update(targets)
+            if name == 'PostToolUse':
+                post_inv = spec.get('PostInvocation')
+                if post_inv is not None:
+                    if not isinstance(post_inv, list):
+                        issues.append(f'hook {hook_name} PostInvocation: expected an array')
+                    else:
+                        for index, handler in enumerate(post_inv):
+                            if not isinstance(handler, dict):
+                                issues.append(f'hook {hook_name} PostInvocation[{index}]: expected handler object')
+                                continue
+                            if declared_script(handler, root, script, allow_default_type=True, agent='antigravity', agy_event='PostInvocation'):
+                                post_invocation_ok = True
+        missing = set(targets) - covered
+        if missing:
+            issues.append(f'{agy_event}: unconfirmed direct synchronous declaration for ' + ', '.join(sorted(missing)))
+        if not post_invocation_ok:
+            issues.append('PostInvocation: unconfirmed direct synchronous declaration for axiarch-diff-guard.sh')
+        covered_list = sorted(covered)
+        if name == 'PostToolUse' and post_invocation_ok:
+            covered_list.append('PostInvocation')
+        reports.append(dict(path=relative, event=name, script='axiarch-scripts/' + script,
+                            covered=covered_list, issues=issues))
+    return reports
 
 
 def inspect_hooks(root, event=None):
@@ -114,7 +216,8 @@ def inspect_hooks(root, event=None):
                     if not isinstance(matcher, str) or any(not isinstance(h, dict) for h in group['hooks']):
                         issues.append(f'group {index}: malformed matcher/handler')
                         continue
-                    if any(declared_script(h, root, script) for h in group['hooks']):
+                    config_agent = 'codex' if relative == '.codex/hooks.json' else 'claude'
+                    if any(declared_script(h, root, script, agent=config_agent) for h in group['hooks']):
                         matches = declared_matches(matcher, name, targets)
                         if relative == '.codex/hooks.json' and name in ('PreToolUse', 'PostToolUse'):
                             if declared_matches(matcher, name, ('Edit', 'Write')):
@@ -125,6 +228,7 @@ def inspect_hooks(root, event=None):
                 issues.append('unconfirmed direct synchronous declaration for ' + ', '.join(sorted(missing)))
             reports.append(dict(path=relative, event=name, script='axiarch-scripts/' + script,
                                 covered=sorted(covered), issues=issues))
+    reports.extend(_inspect_antigravity_hooks(root, events))
     return reports
 
 
@@ -279,6 +383,9 @@ def main():
 if __name__ == "__main__":
     try:
         sys.exit(main())
-    except (OSError, ValueError) as exc:
+    except OSError as exc:
+        print(f"Axiarch inspection unavailable: {exc.strerror or type(exc).__name__}", file=sys.stderr)
+        sys.exit(2)
+    except ValueError as exc:
         print(f"Axiarch inspection unavailable: {exc}", file=sys.stderr)
         sys.exit(2)

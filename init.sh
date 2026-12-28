@@ -12,7 +12,7 @@ set -euo pipefail
 export PYTHONUTF8=1 PYTHONIOENCODING=utf-8
 export PYTHONDONTWRITEBYTECODE=1
 
-AXIARCH_VERSION="1.18.0"
+AXIARCH_VERSION="1.19.0"
 REPO_URL="https://github.com/hiroyuki-miyauchi/axiarch"
 if [[ "$AXIARCH_VERSION" == *"-dev"* ]]; then
   DEFAULT_AXIARCH_REF="heads/main"
@@ -132,9 +132,13 @@ check_existing_install() {
   print_info "For existing projects, use Safe Upgrade Wizard instead of full install."
   print_info "If the helper already exists in the project, preview with:"
   print_info "  bash axiarch-scripts/axiarch-upgrade.sh --to v${AXIARCH_VERSION} --dry-run"
+  local safe_raw_base="https://raw.githubusercontent.com/hiroyuki-miyauchi/axiarch/v${AXIARCH_VERSION}"
+  if is_valid_source_ref "$AXIARCH_REF"; then
+    safe_raw_base="${RAW_BASE_URL}"
+  fi
   print_info "If the helper is not installed yet, download to a private temporary directory:"
   print_info '  axiarch_bootstrap_dir="$(mktemp -d)" &&'
-  print_info "  curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --connect-timeout 15 --max-time 120 $(printf '%q' "${RAW_BASE_URL}/axiarch-scripts/axiarch-upgrade.sh") -o \"\$axiarch_bootstrap_dir/download.part\" &&"
+  print_info "  curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --connect-timeout 15 --max-time 120 $(printf '%q' "${safe_raw_base}/axiarch-scripts/axiarch-upgrade.sh") -o \"\$axiarch_bootstrap_dir/download.part\" &&"
   print_info '  mv "$axiarch_bootstrap_dir/download.part" "$axiarch_bootstrap_dir/axiarch-upgrade.sh"'
   print_info "Review the downloaded helper and its source before executing the preview:"
   print_info "  test -n \"\$axiarch_bootstrap_dir\" && bash \"\$axiarch_bootstrap_dir/axiarch-upgrade.sh\" --target $(printf '%q' "$TARGET_DIR") --to v${AXIARCH_VERSION} --dry-run"
@@ -187,7 +191,7 @@ select_agent() {
   echo -e "${BOLD}AIエージェント / AI Agent:${RESET}"
   echo "  1) OpenAI Codex — Unverified primary candidate / 実務未実証・動作保証なし (no operation guarantee; AGENTS.md → AXIARCH.md + .codex/hooks.json)"
   echo "  2) Claude Code — Unverified primary candidate / 実務未実証・動作保証なし (no operation guarantee; CLAUDE.md → AXIARCH.md + .claude/settings.json)"
-  echo "  3) Google Antigravity — Production-validated primary / 確認した環境・実務の範囲で実証 (within exercised environments/tasks; .agents/rules/prompt_pointer.md → AXIARCH.md)"
+  echo "  3) Google Antigravity — Production-validated primary / 確認した環境・実務の範囲で実証 (within exercised environments/tasks; .agents/rules/prompt_pointer.md → AXIARCH.md + .agents/hooks.json)"
   echo "  4) Cursor — Extended pointer only ⚠️ (unverified, no guarantee; .cursor/rules/axiarch.mdc adapter → AXIARCH.md)"
   echo "  5) GitHub Copilot — Extended pointer only ⚠️ (unverified, no guarantee; .github/copilot-instructions.md adapter → AXIARCH.md)"
   echo "  6) Windsurf — Extended pointer only ⚠️ (unverified, no guarantee; .windsurfrules adapter → AXIARCH.md)"
@@ -230,11 +234,12 @@ select_prompts() {
   prompt_choice="${prompt_choice:-N}"
   COPY_PROMPTS=false
   GEN_PROMPT_COMMANDS=false
+  GEN_PROMPT_SKILLS=false
   if [[ "$prompt_choice" =~ ^[Yy]$ ]]; then
     COPY_PROMPTS=true
     print_success "Prompt library will be copied."
-    # Offer Claude Code slash-command generation only when Claude Code is the agent.
-    # This optional file adapter targets Claude; file generation is not a runtime validation.
+    # Offer native prompt-adapter generation only for agents that have a bundled adapter.
+    # File generation is optional and is not an agent runtime validation.
     if $SETUP_CLAUDE; then
       echo ""
       echo "  Claude Code 向けに /axiarch-* slash command を生成できます（コピペ不要で呼び出し可能）。"
@@ -246,6 +251,18 @@ select_prompts() {
         print_success "Claude Code slash commands will be generated."
       else
         print_info "Skipping slash command generation (copy-paste運用)."
+      fi
+    elif $SETUP_ANTIGRAVITY; then
+      echo ""
+      echo "  Google Antigravity 向けに .agents/skills/axiarch-*/SKILL.md スキルを生成できます。"
+      echo "  Generate Antigravity skills (.agents/skills/axiarch-*/SKILL.md) pointing to the canonical prompts."
+      read -rp "  生成しますか？ / Generate Antigravity skills? [y/N]: " skill_choice
+      skill_choice="${skill_choice:-N}"
+      if [[ "$skill_choice" =~ ^[Yy]$ ]]; then
+        GEN_PROMPT_SKILLS=true
+        print_success "Antigravity skills will be generated."
+      else
+        print_info "Skipping Antigravity skill generation (copy-paste運用 / direct prompt reference)."
       fi
     fi
   else
@@ -370,6 +387,7 @@ AXIARCH_DOWNLOAD_PY
 # =============================================================================
 prepare_source() {
   if $IS_REMOTE; then
+    validate_source_ref "$AXIARCH_REF"
     print_step "4" "Downloading Axiarch ${INSTALL_LABEL} from ${AXIARCH_REF}..."
     TMP_DIR="$(mktemp -d)"
 
@@ -483,12 +501,24 @@ copy_files() {
       || { print_error "Slash command staging failed; no installation applied."; return 3; }
   fi
 
+  # === Optional: generate Google Antigravity skills (.agents/skills/axiarch-*/SKILL.md) ===
+  if ${GEN_PROMPT_SKILLS:-false} && [[ -x "$TARGET_DIR/axiarch-scripts/axiarch-prompts-install.sh" ]]; then
+    ( cd "$TARGET_DIR" && bash axiarch-scripts/axiarch-prompts-install.sh --agent antigravity --lang "${LANG_CODE}" ) \
+      && print_info "Generated: .agents/skills/axiarch-*/SKILL.md (Antigravity skills)" \
+      || { print_error "Antigravity skill staging failed; no installation applied."; return 3; }
+  fi
+
   # === Agent-specific setup: install selected agent's native config ===
   if $SETUP_ANTIGRAVITY; then
     mkdir -p "$TARGET_DIR/.agents/rules"
     cp "$SOURCE_DIR/.agents/rules/prompt_pointer.md" \
        "$TARGET_DIR/.agents/rules/prompt_pointer.md"
     print_info "Copied: .agents/rules/prompt_pointer.md (Antigravity)"
+    if [[ -f "$SOURCE_DIR/.agents/hooks.json" ]]; then
+      cp "$SOURCE_DIR/.agents/hooks.json" \
+         "$TARGET_DIR/.agents/hooks.json"
+      print_info "Copied: .agents/hooks.json (Antigravity hook reinforcement)"
+    fi
   fi
 
   if $SETUP_CURSOR; then
@@ -590,7 +620,7 @@ print_next_steps() {
 
   local step=2
   if [[ "$AGENT_LABEL" == "Google Antigravity" ]]; then
-    echo -e "  ${CYAN}${step}.${RESET} ✅ ${BOLD}.agents/rules/prompt_pointer.md → AXIARCH.md${RESET} — configuration files installed / 設定ファイルを配置"
+    echo -e "  ${CYAN}${step}.${RESET} ✅ ${BOLD}.agents/rules/prompt_pointer.md → AXIARCH.md${RESET} + ${BOLD}.agents/hooks.json${RESET} — configuration files installed / 設定ファイルを配置"
     step=$((step + 1))
   elif [[ "$AGENT_LABEL" == "OpenAI Codex" ]]; then
     if [[ -f "$TARGET_DIR/AXIARCH.md" ]]; then
@@ -617,18 +647,27 @@ print_next_steps() {
   echo -e "       → Fill in your project's tech stack, architecture, and goals"
   step=$((step + 1))
   echo ""
-  if [[ "$SETUP_CODEX" == "true" || "$SETUP_CLAUDE" == "true" ]]; then
-    echo -e "  ${CYAN}${step}.${RESET} ${BOLD}Verify hook wiring (recommended for Codex / Claude Code):${RESET}"
+  if [[ "$SETUP_CODEX" == "true" || "$SETUP_CLAUDE" == "true" || "$SETUP_ANTIGRAVITY" == "true" ]]; then
+    echo -e "  ${CYAN}${step}.${RESET} ${BOLD}Verify hook wiring (recommended for Codex / Claude Code / Google Antigravity):${RESET}"
     echo -e "       → ${BOLD}bash axiarch-scripts/check-axiarch-health.sh${RESET}"
-    echo -e "         (16-stage diagnostic: 4-hook wiring, record consistency, crystallization, hook configuration, diff guard, more)"
-    echo "       → /hooks で有効化・信頼状態を確認 / Review activation and trust in /hooks"
-    if [[ "$SETUP_CODEX" == "true" ]]; then
-      echo "         Codex: 新規・変更済みhookの信頼登録が必要 / New or changed hook definitions require trust review"
+    echo -e "         (16-stage diagnostic: hook wiring, record consistency, crystallization, hook configuration, diff guard, more)"
+    if [[ "$SETUP_ANTIGRAVITY" == "true" ]]; then
+      echo "       → Antigravity Customizations (Rules / Hooks) で有効化を確認 / Review activation in Antigravity Customizations (Rules / Hooks)"
+      if ${GEN_PROMPT_SKILLS:-false}; then
+        echo "       → 生成済みスキル / Generated skills: .agents/skills/axiarch-*/SKILL.md"
+      elif $COPY_PROMPTS; then
+        echo "       → 任意スキル生成 / Optional skills: bash axiarch-scripts/axiarch-prompts-install.sh --agent antigravity --lang ${LANG_CODE}"
+      fi
+    else
+      echo "       → /hooks で有効化・信頼状態を確認 / Review activation and trust in /hooks"
+      if [[ "$SETUP_CODEX" == "true" ]]; then
+        echo "         Codex: 新規・変更済みhookの信頼登録が必要 / New or changed hook definitions require trust review"
+      fi
     fi
   else
     echo -e "  ${CYAN}${step}.${RESET} ${BOLD}Optional diagnostic:${RESET}"
     echo -e "       → ${BOLD}bash axiarch-scripts/check-axiarch-health.sh${RESET}"
-    echo -e "         (hook checks become strict only when .codex/hooks.json or .claude/settings.json is installed)"
+    echo -e "         (hook checks become strict only when .codex/hooks.json, .claude/settings.json, or .agents/hooks.json is installed)"
   fi
   echo "       → axiarch-scripts/AGENT_COMPATIBILITY.md: 日英・製品・OSの確認範囲 / Language, product and OS verification scope"
   step=$((step + 1))
@@ -659,7 +698,7 @@ stage_and_install() {
   required+=(axiarch-rules/LICENSE axiarch-rules/NOTICE)
   required+=(axiarch-scripts/check-axiarch-health.sh axiarch-scripts/axiarch_state.py
     axiarch-scripts/axiarch_upgrade.py axiarch-scripts/axiarch_inspect.py axiarch-scripts/axiarch_setup.py
-    axiarch-scripts/axiarch_hook.py axiarch-scripts/axiarch_diff.py)
+    axiarch-scripts/axiarch_hook.py axiarch-scripts/axiarch_diff.py axiarch-scripts/axiarch_scope.py)
   local lang
   for lang in ja en; do
     if $KEEP_BOTH_LANGS || [[ "$lang" == "$LANG_CODE" ]]; then
@@ -672,7 +711,7 @@ stage_and_install() {
   if $SETUP_CLAUDE && [[ -e "$SOURCE_DIR/.claude/memory/MEMORY.md" || -L "$SOURCE_DIR/.claude/memory/MEMORY.md" ]]; then
     required+=(.claude/memory/MEMORY.md)
   fi
-  $SETUP_ANTIGRAVITY && required+=(.agents/rules/prompt_pointer.md)
+  $SETUP_ANTIGRAVITY && required+=(.agents/rules/prompt_pointer.md .agents/hooks.json)
   $SETUP_CURSOR && required+=(.cursor/rules/axiarch.mdc)
   $SETUP_COPILOT && required+=(.github/copilot-instructions.md)
   $SETUP_WINDSURF && required+=(.windsurfrules)
@@ -698,6 +737,20 @@ stage_and_install() {
   if [[ "$rc" -ne 0 ]]; then
     print_error "Setup not confirmed (exit=$rc). Existing files were preserved; inspect any .axiarch/install-result.json and install-health.log."
     return "$rc"
+  fi
+}
+
+is_valid_source_ref() {
+  local ref="$1"
+  [[ "$ref" =~ ^(tags|heads)/[A-Za-z0-9][A-Za-z0-9._/-]*$ ]] \
+    && [[ "$ref" != *".."* && "$ref" != *"//"* && "$ref" != *"/./"* && "$ref" != *"/." && "$ref" != */ ]]
+}
+
+validate_source_ref() {
+  local ref="$1"
+  if ! is_valid_source_ref "$ref"; then
+    print_error "Invalid AXIARCH_REF: expected tags/<name> or heads/<name> without path traversal."
+    return 2
   fi
 }
 

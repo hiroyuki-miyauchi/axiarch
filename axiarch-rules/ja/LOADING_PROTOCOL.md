@@ -20,16 +20,16 @@
 
 ## 🛡️ Hook補強機構（HOOK REINFORCEMENT MECHANISM）🛡️
 
-**Claude Code または Codex の hook 構成を採用するプロジェクトには、`.claude/settings.json` または `.codex/hooks.json` に 4 種類のフックが配置される**：
+**Claude Code、Codex、または Google Antigravity の hook 構成を採用するプロジェクトには、`.claude/settings.json`、`.codex/hooks.json`、または `.agents/hooks.json` にフックが配置される**：
 
 | フック / Hook | 発火タイミング | 役割 | 外出しスクリプト |
 |:--|:--|:--|:--|
-| `SessionStart` | 会話開始時 | `task.md` / `implementation_plan.md` / `walkthrough.md` を現在タスク用に自動ブートストラップし、`AXIARCH.md` reminder を注入。`axiarch-task-state.sh` がセッションIDに対応した専用文書を用意し、既存ルート文書を保持 | `axiarch-scripts/axiarch-init-task-md.sh` + `axiarch-scripts/axiarch-task-state.sh` |
-| `UserPromptSubmit` | 毎ユーザープロンプト送信時 | system reminder（定型補足 + 見直し候補の検出）注入で `AXIARCH.md` / BOOT SEQUENCE 暗黙実行を継続補強 | `axiarch-scripts/axiarch-boot-reminder.sh` |
-| `PreToolUse` (Claude: `Write`; Codex: `apply_patch`) | 対象編集tool呼び出し直前 | 対応環境で既存ファイルへの全面書き換えを遮断（§7.6 ANTI-FULL-OVERWRITE）。`.claude/axiarch-overwrite-allow.txt` または `.codex/axiarch-overwrite-allow.txt` で whitelist 可 | `axiarch-scripts/axiarch-protect-antifull.sh` |
-| `PostToolUse` (Claude: `Edit` / `MultiEdit` / `Write`; Codex: `apply_patch`) | ファイル編集後 | git diffの変更行数・変更ファイル数を測定し、閾値超過時に warn / block | `axiarch-scripts/axiarch-diff-guard.sh` |
+| `SessionStart` | 会話開始時 | `task.md` / `implementation_plan.md` / `walkthrough.md` を現在タスク用に自動ブートストラップし、`AXIARCH.md` reminder を注入。`axiarch-task-state.sh` がセッションID（Antigravity は `conversationId`）に対応した専用文書を用意し、既存ルート文書を保持 | `axiarch-scripts/axiarch-init-task-md.sh` + `axiarch-scripts/axiarch-task-state.sh` |
+| `UserPromptSubmit`（Antigravity: `PreInvocation`） | 毎ユーザープロンプト送信時（Antigravity は `invocationNum == 0` のターン開始時のみ） | system reminder（定型補足 + 見直し候補の検出）注入で `AXIARCH.md` / BOOT SEQUENCE 暗黙実行を継続補強 | `axiarch-scripts/axiarch-boot-reminder.sh` |
+| `PreToolUse` (Claude: `Write`; Codex: `apply_patch`; Antigravity: `write_file\|write_to_file`) | 対象編集tool呼び出し直前 | 対応環境で既存ファイルへの全面書き換えを遮断（§7.6 ANTI-FULL-OVERWRITE）。`.claude/axiarch-overwrite-allow.txt`、`.codex/axiarch-overwrite-allow.txt`、または `.agents/axiarch-overwrite-allow.txt` で whitelist 可 | `axiarch-scripts/axiarch-protect-antifull.sh` |
+| `PostToolUse` (Claude: `Edit` / `MultiEdit` / `Write`; Codex: `apply_patch`; Antigravity: `PostToolUse` + `PostInvocation`) | ファイル編集後（Antigravity は `PostToolUse` で元結果を破壊せず計測・記録し、直後の `PostInvocation` で通知注入） | git diffの変更行数・変更ファイル数を測定し、閾値超過時に warn / block | `axiarch-scripts/axiarch-diff-guard.sh` |
 
-**この 4 フックの削除・無効化は「憲法改正」レベルの破壊的変更**であり、オーナーの明示的承認が必要である。特に `PreToolUse` は **Reminder に加えて Physical Block も使う** 補強機構（参考: arXiv:2503.18666 AgentSpec、arXiv:2502.15851 Control Illusion）であり、reminder のみでは防ぎきれない §7.6 違反のリスクを下げる。
+**この 4 役割のフック（Antigravity は 5 イベント）の削除・無効化は「憲法改正」レベルの破壊的変更**であり、オーナーの明示的承認が必要である。特に `PreToolUse` は **Reminder に加えて Physical Block も使う** 補強機構（参考: arXiv:2503.18666 AgentSpec、arXiv:2502.15851 Control Illusion）であり、reminder のみでは防ぎきれない §7.6 違反のリスクを下げる。
 
 フックが配置されていない環境では、AI 自身が自律的に上記 BOOT SEQUENCE 3 原則を遵守すること。
 
@@ -39,27 +39,28 @@
 
 > Google Antigravityのみ実務で実証済みです（確認した環境・作業の範囲）。OpenAI Codex・Claude Code・その他のエージェントは未実証で、対応設定は動作を見込むための接続候補であり、動作保証はありません。
 
-Codexは新規作成・移動先の既存判定、ClaudeはWriteの既存判定を行い、通常の差分編集を許可する。製品の信頼設定、作業コピー、日英と検証限界は `axiarch-scripts/AGENT_COMPATIBILITY.md` を参照する。
+Codexは新規作成・移動先の既存判定、ClaudeはWriteの既存判定、Antigravityは `write_file` / `write_to_file` の既存判定（`Append: true` 追記や symlink を含まない `artifactDirectoryPath` 配下は除外、exit 0 + `decision: "deny"`）を行い、通常の差分編集を許可する。製品の信頼設定、作業コピー、日英と検証限界は `axiarch-scripts/AGENT_COMPATIBILITY.md` を参照する。
 
 ### 🧭 ネイティブタスク・プラン状態同期（v1.11.0+）
 
-`task.md` / `implementation_plan.md` / `walkthrough.md` は、現在タスクのMarkdown証跡であり、CodexやClaude Codeの独自タスク・プラン表示欄を自動更新するものではない。Axiarchはこの2つを分離して扱う。
+`task.md` / `implementation_plan.md` / `walkthrough.md` は、現在タスクのMarkdown証跡であり、Codex・Claude Code・Google Antigravity の独自タスク・プラン表示欄を自動更新するものではない。Axiarchはこの2つを分離して扱う。
 
 | 層 | 責務 |
 |:--|:--|
 | Markdown証跡 | ロード履歴、計画、変更確認を永続的に残す。`axiarch-task-state.sh` はセッション別文書を `Project Native Language` で生成し、同一セッションの再開では保持する |
-| ネイティブ状態 | エージェントUIのタスク・プラン表示。Codexでは `update_plan`、Claude Codeでは `TaskCreate` / `TaskUpdate` / `TaskList` / `TaskGet` を使って、作業中に逐次更新する |
+| ネイティブ状態 | エージェントUIのタスク・プラン表示。Codexでは `update_plan`、Claude Codeでは `TaskCreate` / `TaskUpdate` / `TaskList` / `TaskGet`、Google Antigravityでは `update_steps` / `update_focus` を使って、作業中に逐次更新する |
 
 運用原則:
 
 1. Codexでは利用可能な場合、複数ステップの作業を開始した時点で `update_plan` を呼び、作業中は `in_progress` を1件だけ維持する。
 2. Claude CodeではTask toolsが使える場合、`TaskCreate` / `TaskUpdate` / `TaskList` / `TaskGet` を優先する。古いSDKや非interactive実行でTask toolsがない場合のみ `TodoWrite` にフォールバックする。
-3. Markdownファイルを書いたことをもって、ネイティブUIが更新されたと表現してはならない。ネイティブUI更新は該当ツール呼び出しが行われた場合のみ完了とみなす。
-4. `AXIARCH_PROCESS_DOC_MODE=current|append` はどちらも既存記録を保持する互換入力であり、記録先と再開はタスクID・セッションIDで区別する。3文書へ無関係な別タスクを追記しない。テンプレート言語は既定で `AXIARCH.md` の `Project Native Language` から判定し、旧導入先では `AGENTS.md` をフォールバックとして参照する。必要な場合だけ `AXIARCH_PROCESS_DOC_LANG=ja|en` で明示する。
+3. Google Antigravityでは利用可能な場合、`update_steps` でステップの進捗（`pending` / `in_progress` / `done` 等）を、`update_focus` で現在のフェーズを逐次更新する。
+4. Markdownファイルを書いたことをもって、ネイティブUIが更新されたと表現してはならない。ネイティブUI更新は該当ツール呼び出しが行われた場合のみ完了とみなす。
+5. `AXIARCH_PROCESS_DOC_MODE=current|append` はどちらも既存記録を保持する互換入力であり、記録先と再開はタスクID・セッションIDで区別する。3文書へ無関係な別タスクを追記しない。テンプレート言語は既定で `AXIARCH.md` の `Project Native Language` から判定し、旧導入先では `AGENTS.md` をフォールバックとして参照する。必要な場合だけ `AXIARCH_PROCESS_DOC_LANG=ja|en` で明示する。
 
 ### 🔍 フック診断
 
-「フックが動いていない気がする」場合は **`bash axiarch-scripts/check-axiarch-health.sh`** を実行せよ。4 フックすべての配線確認（Check 3 = UserPromptSubmit / Check 11 = PreToolUse / Check 12 = SessionStart / Check 15 = v1.9+ integration）に加え、Axiarch本体ではv1.10.0以降のリリースメタデータ整合、ROADMAP Current Stable・正規AI-facing header・CHANGELOG compare ref・GitHub Actions immutable SHAの厳密一致と日英完了release entry、Safe Upgrade Wizard manifest配線・exclude処理・source-only既定skipとinteractive明示override・対話選択肢重複排除・本体リポジトリ専用ファイル分類・`replace-if-local-unchanged` 実行時保護・型不一致review・upgrade metadata版数正規化・fallback core Blueprint検出・任意prompt証跡、Blueprint INDEXの共有Operations登録と版数、safe upgrade promptのREADME/llms/rules索引、README/llms/scripts READMEの `axiarch-scripts/` 必須/任意境界、Claude Memory正本境界、Check 16 の Language First / Execution Harness / 読み取り専用委任境界も確認する 16 段階の標準診断ツール（`init.sh` 経由で自動配布）。詳細は `README.md` の「Hook補強機構」章を参照。
+「フックが動いていない気がする」場合は **`bash axiarch-scripts/check-axiarch-health.sh`** を実行せよ。4 役割すべてのフック配線確認（Check 3 = UserPromptSubmit / PreInvocation、Check 11 = PreToolUse、Check 12 = SessionStart、Check 15 = v1.9+ integration）に加え、Axiarch本体ではv1.10.0以降のリリースメタデータ整合、ROADMAP Current Stable・正規AI-facing header・CHANGELOG compare ref・GitHub Actions immutable SHAの厳密一致と日英完了release entry、Safe Upgrade Wizard manifest配線・exclude処理・source-only既定skipとinteractive明示override・対話選択肢重複排除・本体リポジトリ専用ファイル分類・`replace-if-local-unchanged` 実行時保護・型不一致review・upgrade metadata版数正規化・fallback core Blueprint検出・任意prompt証跡、Blueprint INDEXの共有Operations登録と版数、safe upgrade promptのREADME/llms/rules索引、README/llms/scripts READMEの `axiarch-scripts/` 必須/任意境界、Claude Memory正本境界、Check 16 の Language First / Execution Harness / 読み取り専用委任境界も確認する 16 段階の標準診断ツール（`init.sh` 経由で自動配布）。詳細は `README.md` の「Hook補強機構」章を参照。
 
 ---
 
@@ -185,14 +186,14 @@ H2以上は実際に読んだパスと範囲をセッション固有のtask.md�
 > **Check D — 導入背景と現行の照合手順**:
 > v1.8.0で追加した話題検知は、同一セッションでも変化する作業範囲の見直しを補助する。現行の `axiarch-scripts/axiarch-boot-reminder.sh` は、次の処理を `axiarch-scripts/axiarch_scope.py` に委譲する：
 >
-> 1. UserPromptSubmit hook の stdin から現プロンプト JSON を読む
+> 1. UserPromptSubmit（Antigravity は `PreInvocation` の `invocationNum == 0`）hook の stdin から現プロンプト JSON（`prompt` または `lastUserInput`）を読む
 > 2. 既知の日英語彙・全角表記を共通の話題ラベルへ対応付ける
 > 3. 解決済みセッションの `.axiarch/sessions/{session_id}/` 内にある3文書（`task.md` / `implementation_plan.md` / `walkthrough.md`）を同じ方法で照合する。文書が欠落・読取不能なら、残りだけで確認済みとしない。未作成のH0セッションには文書生成を要求しない
 > 4. 新しい話題の候補は `[LOAD REVIEW]`、補助検査の失敗は `[SCOPE REVIEW UNASSESSED]` として通知し、TTL短縮を抑制する。既存セッション自体の解決失敗は、別途 `TASK STATE WARNING` として通知する
 >
 > `AXIARCH_TASK_BOUNDARY_DETECT=0` は任意の話題検知だけを無効化し、既存セッションの解決失敗を隠さない。`AXIARCH_TASK_DOMAIN_KEYWORDS` は既定の日英語彙を置換する任意のPOSIX正規表現指定で、この指定時に従来のgrep照合を使う。設定・通知・秘密情報の扱い・更新方法の詳細は [axiarch-scripts/README.md](../../axiarch-scripts/README.md#axiarch-boot-remindersh) を参照する。
 >
-> 3文書は見直し候補を得るための比較対象であり、文脈の完全な把握や実読込の証明ではない。未登録の言い換え・否定・意味は判断できないため、AIは実際の依頼に照らして追加ロードの要否を判断する。このhook補助はCodex/Claudeの配布構成が対象で、Antigravityでは同じ通知が自動注入されるものではない。
+> 3文書は見直し候補を得るための比較対象であり、文脈の完全な把握や実読込の証明ではない。未登録の言い換え・否定・意味は判断できないため、AIは実際の依頼に照らして追加ロードの要否を判断する。このhook補助はCodex・Claude Code・Google Antigravity（`.agents/hooks.json` 導入時）の配布構成が対象である。フック未導入環境では自動注入されない。
 
 ---
 

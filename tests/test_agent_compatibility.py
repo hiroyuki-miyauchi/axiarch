@@ -23,6 +23,29 @@ class AgentCompatibilityTests(unittest.TestCase):
     git = runtime.RuntimeTests.git
 
     def configured_hook(self, agent, event, payload, expected=0, extra=None, cwd=None):
+        if agent == 'antigravity':
+            config = json.loads((self.target / '.agents/hooks.json').read_text())
+            env = dict(self.env, TMPDIR=str(self.root), AXIARCH_REMINDER_TTL_SECONDS='0')
+            env.update(extra or {})
+            outputs = []
+            for _, spec in config.items():
+                if not spec.get('enabled', True):
+                    continue
+                entries = spec.get(event, [])
+                if event in ('PreToolUse', 'PostToolUse'):
+                    name = payload.get('toolCall', {}).get('name', '')
+                    for group in entries:
+                        if group.get('matcher') and not re.search(group['matcher'], name):
+                            continue
+                        for hook in group['hooks']:
+                            outputs.append(self.run_cmd(['bash', '-c', hook['command']], text=json.dumps(payload),
+                                                        env=env, cwd=self.target / '.agents', expected=expected))
+                else:
+                    for hook in entries:
+                        outputs.append(self.run_cmd(['bash', '-c', hook['command']], text=json.dumps(payload),
+                                                    env=env, cwd=self.target / '.agents', expected=expected))
+            self.assertEqual(len(outputs), 1, 'one handler per native event, without alias duplication')
+            return outputs[0]
         path = '.codex/hooks.json' if agent == 'codex' else '.claude/settings.json'
         config = json.loads((self.target / path).read_text())
         env = dict(self.env, TMPDIR=str(self.root), AXIARCH_REMINDER_TTL_SECONDS='0')
@@ -73,11 +96,15 @@ class AgentCompatibilityTests(unittest.TestCase):
                             pointer = (self.target / '.agents/rules/prompt_pointer.md').read_text()
                             self.assertIn('trigger: always_on', pointer)
                             self.assertIn('AXIARCH.md', pointer)
+                            self.assertTrue((self.target / '.agents/hooks.json').is_file())
                             self.assertFalse((self.target / '.codex/hooks.json').exists())
                             self.assertFalse((self.target / '.claude/settings.json').exists())
-                            command = ['bash', self.target / 'axiarch-scripts/axiarch-task-state.sh',
-                                       '--project', self.target, '--mode', 'session-start', '--session', 'main-agent']
-                            self.run_cmd(command, cwd=cwd)
+                            payload = dict(conversationId='main-agent', cwd=str(cwd),
+                                           workspacePaths=[str(self.target)], hookEventName='SessionStart')
+                            result = self.configured_hook(agent, 'SessionStart', payload, cwd=cwd)
+                            context = json.loads(result.stdout)['injectSteps'][0]['systemMessage']['systemMessage']
+                            self.assertIn('[AXIARCH TASK STATE]', context)
+                            self.assertNotIn('[TASK STATE WARNING]', context)
                         else:
                             payload = dict(session_id='main-agent', source='startup', cwd=str(cwd),
                                            hook_event_name='SessionStart')
@@ -90,7 +117,12 @@ class AgentCompatibilityTests(unittest.TestCase):
                         (docs / 'task.md').write_text('保存すべき作業 / Keep this work\n')
                         saved = {p.name: p.read_bytes() for p in docs.iterdir()}
                         if agent == 'antigravity':
-                            self.run_cmd(command, cwd=cwd)
+                            self.configured_hook(agent, 'SessionStart', payload, cwd=cwd)
+                            reminder = self.configured_hook(agent, 'PreInvocation',
+                                dict(conversationId='main-agent', cwd=str(cwd), invocationNum=0,
+                                     lastUserInput='確認 review', hookEventName='PreInvocation'), cwd=cwd)
+                            context = json.loads(reminder.stdout)['injectSteps'][0]['systemMessage']['systemMessage']
+                            self.assertIn(str(docs), context)
                         else:
                             payload['source'] = 'resume'
                             self.configured_hook(agent, 'SessionStart', payload, cwd=cwd)
@@ -170,7 +202,7 @@ class AgentCompatibilityTests(unittest.TestCase):
         for choice, lang, lang_choice in [(1, 'ja', 1), (2, 'en', 2), (3, 'en', 2)]:
             with self.subTest(starting_agent=choice, language=lang):
                 self.target = self.root / f'coexist-{choice}'
-                answers = f'{lang_choice}\n2\n{choice}\ny\n' + ('n\n' if choice == 2 else '') + 'n\n'
+                answers = f'{lang_choice}\n2\n{choice}\ny\n' + ('n\n' if choice in (2, 3) else '') + 'n\n'
                 self.run_cmd(['bash', self.source / 'init.sh', self.target], text=answers, cwd=self.root)
                 state_command = ['bash', self.target / 'axiarch-scripts/axiarch-task-state.sh',
                                  '--project', self.target, '--mode', 'session-start', '--session', 'previous']

@@ -114,7 +114,21 @@ class AllowlistBoundaryTests(unittest.TestCase):
                 # Retain Bash character classes in the legacy Write matcher.
                 allow.write_text('generated/日本語 [[:digit:]].txt\n')
                 self.guard(agent, 'generated/日本語 1.txt', 0)
+        # Dual POSIX + lexical protection parity across Claude Code and Codex:
+        # nonexistent/.., file/., file/, and dual-existing partial allowlist paths must all be denied.
+        protected = self.target / 'ok.txt'
+        protected.write_text('protected root\n')
+        (generated / 'ok.txt').write_text('allowed\n')
+        (generated / 'inner').mkdir()
+        (self.target / 'dual_sym').symlink_to(generated / 'inner')
+        for agent in ('claude', 'codex'):
+            allow = self.target / ('.claude' if agent == 'claude' else '.codex') / 'axiarch-overwrite-allow.txt'
+            allow.write_text('generated/*\n')
+            for tricky in ('no_such_dir/../ok.txt', 'ok.txt/.', 'ok.txt/', 'dual_sym/../ok.txt'):
+                with self.subTest(agent=agent, tricky=tricky):
+                    self.guard(agent, tricky, 2)
         self.assertEqual(target.read_text(), 'keep\n')
+        self.assertEqual(protected.read_text(), 'protected root\n')
 
     def test_inherited_codex_hint_cannot_replace_installed_claude_permission(self):
         for lang, name in [('Japanese', '日本語.txt'), ('English', 'existing.txt')]:

@@ -86,7 +86,7 @@ Options:
   --target DIR        Adopter project directory. Default: current directory.
   --source DIR        Local Axiarch source directory to upgrade from.
   --to VERSION        Target Axiarch version label, e.g. v1.13.1 or main.
-  --ref REF           GitHub archive ref, e.g. tags/v1.18.0 or heads/main.
+  --ref REF           GitHub archive ref, e.g. tags/v1.19.0 or heads/main.
   --from VERSION      Optional base version for replace-if checks and 3-way merge.
   --from-ref REF      Optional base archive ref for replace-if checks and 3-way merge.
   --base-source DIR   Optional local base Axiarch source for replace-if checks and 3-way merge.
@@ -101,8 +101,8 @@ Options:
   --help              Show this help.
 
 Examples:
-  bash axiarch-scripts/axiarch-upgrade.sh --to v1.18.0 --dry-run
-  bash axiarch-scripts/axiarch-upgrade.sh --to v1.18.0 --agent codex --safe-only --apply
+  bash axiarch-scripts/axiarch-upgrade.sh --to v1.19.0 --dry-run
+  bash axiarch-scripts/axiarch-upgrade.sh --to v1.19.0 --agent codex --safe-only --apply
   bash axiarch-scripts/axiarch-upgrade.sh --source /path/to/axiarch --interactive
 USAGE
 }
@@ -341,9 +341,29 @@ AXIARCH_DOWNLOAD_PY
 }
 # AXIARCH_DOWNLOAD_END
 
+validate_version_token() {
+  local label="$1"
+  local value="$2"
+  if [[ ! "${value}" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || [[ "${value}" == *".."* ]]; then
+    print_err "Invalid ${label}: expected a version tag or name without path traversal."
+    exit 2
+  fi
+}
+
+validate_source_ref() {
+  local label="$1"
+  local ref="$2"
+  if [[ ! "${ref}" =~ ^(tags|heads)/[A-Za-z0-9][A-Za-z0-9._/-]*$ ]] \
+    || [[ "${ref}" == *".."* || "${ref}" == *"//"* || "${ref}" == *"/./"* || "${ref}" == *"/." || "${ref}" == */ ]]; then
+    print_err "Invalid ${label}: expected tags/<name> or heads/<name> without path traversal."
+    exit 2
+  fi
+}
+
 download_archive() {
   local ref="$1"
   local destination="$2"
+  validate_source_ref "source ref" "${ref}"
   local url="${REPO_URL}/archive/refs/${ref}.tar.gz"
 
   download_source_archive "${url}" "${destination}"
@@ -355,7 +375,9 @@ resolve_sources() {
   if [[ -n "${SOURCE_DIR}" ]]; then
     SOURCE_DIR="$(cd "${SOURCE_DIR}" && pwd)"
   elif [[ -n "${TO_VERSION}" || -n "${TO_REF}" ]]; then
+    [[ -z "${TO_VERSION}" ]] || validate_version_token "--to" "${TO_VERSION}"
     TO_REF="${TO_REF:-$(archive_ref_for_version "${TO_VERSION}")}"
+    validate_source_ref "--ref" "${TO_REF}"
     TMP_DIR="$(mktemp -d)"
     SOURCE_DIR="${TMP_DIR}/target"
     print_info "Downloading Axiarch source: ${TO_REF}"
@@ -372,7 +394,9 @@ resolve_sources() {
   if [[ -n "${BASE_SOURCE_DIR}" ]]; then
     BASE_SOURCE_DIR="$(cd "${BASE_SOURCE_DIR}" && pwd)"
   elif [[ -n "${FROM_VERSION}" || -n "${FROM_REF}" ]]; then
+    [[ -z "${FROM_VERSION}" ]] || validate_version_token "--from" "${FROM_VERSION}"
     FROM_REF="${FROM_REF:-$(archive_ref_for_version "${FROM_VERSION}")}"
+    validate_source_ref "--from-ref" "${FROM_REF}"
     if [[ -z "${TMP_DIR}" ]]; then
       TMP_DIR="$(mktemp -d)"
     fi
@@ -638,6 +662,7 @@ register_manifest_defaults() {
   add_item "agent_hooks" ".claude/settings.json" "mixed" "review" "claude"
   add_item "agent_hooks" ".claude/memory/MEMORY.md" "project" "optional" "claude"
   add_item "pointer_files" ".agents/rules/prompt_pointer.md" "axiarch" "review" "antigravity"
+  add_item "agent_hooks" ".agents/hooks.json" "mixed" "review" "antigravity"
   add_item "pointer_files" ".cursor/rules/axiarch.mdc" "axiarch" "review" "cursor"
   add_item "pointer_files" ".github/copilot-instructions.md" "mixed" "review" "copilot"
   add_item "pointer_files" ".windsurfrules" "mixed" "review" "windsurf"
@@ -1237,7 +1262,7 @@ try_merge_path() {
       local merge_tmp
       merge_tmp="$(mktemp "${dst}.merge.XXXXXX")"
       cat "${tmp}" > "${merge_tmp}"
-      chmod --reference="${dst}" "${merge_tmp}" 2>/dev/null || chmod "$(stat -f %Lp "${dst}")" "${merge_tmp}"
+      python3 -c 'import os, stat, sys; os.chmod(sys.argv[2], stat.S_IMODE(os.stat(sys.argv[1]).st_mode))' "${dst}" "${merge_tmp}"
       mv "${merge_tmp}" "${dst}"
       print_ok "merged: ${rel}"
       append_log "MERGE ${rel}"

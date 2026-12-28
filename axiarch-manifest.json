@@ -1,6 +1,6 @@
 {
   "manifestVersion": 1,
-  "axiarchVersion": "1.18.0",
+  "axiarchVersion": "1.19.0",
   "description": "Axiarch upgrade ownership manifest. Axiarch Core can be updated; Project State must be preserved unless the operator explicitly reviews and accepts a change.",
   "groups": [
     {
@@ -207,6 +207,13 @@
       "path": ".agents/rules/prompt_pointer.md",
       "group": "pointer_files",
       "owner": "axiarch",
+      "policy": "review",
+      "agents": ["antigravity"]
+    },
+    {
+      "path": ".agents/hooks.json",
+      "group": "agent_hooks",
+      "owner": "mixed",
       "policy": "review",
       "agents": ["antigravity"]
     },

@@ -31,7 +31,7 @@ When recording or promoting lessons, directly consult `axiarch-rules/{lang}/CRYS
 Also inspect `axiarch-manifest.json`, `axiarch-scripts/axiarch-upgrade.sh`, `axiarch-scripts/axiarch_upgrade.py`, and `axiarch-scripts/README.md` for ownership boundaries, diagnostics and exit codes. Read the applicable Git sections in `axiarch-rules/{lang}/universal/engineering/000_engineering_standards.md`, installation records in `.axiarch/version.json` and `.axiarch/upgrade-result.json`, and relevant Blueprint records. Record absent files as not installed.
 If a legacy adopter lacks the upgrade engine, obtain the complete Axiarch source pinned to the requested tag or commit in a unique temporary directory. The shell script alone lacks required Python helpers. Run that source's `axiarch-scripts/axiarch-upgrade.sh` with explicit `--source` and `--target`; do not replace adopter files to bootstrap the helper.
 
-An example pinned source is `https://github.com/hiroyuki-miyauchi/axiarch/archive/refs/tags/v1.18.0.tar.gz`. Resolve the actual version or commit from the request; do not assume unreleased features are present in an older tag.
+An example pinned source is `https://github.com/hiroyuki-miyauchi/axiarch/archive/refs/tags/v1.19.0.tar.gz`. Resolve the actual version or commit from the request; do not assume unreleased features are present in an older tag.
 
 # Phase 1: Upgrade Scope Resolution
 
@@ -50,7 +50,7 @@ First, inspect the local repository and ask the user only for information that c
    - Choose `--lang ja|en|both` according to `Project Native Language` and retained language folders.
    - Cross-check actual `axiarch-rules/{ja,en}/` and `axiarch-harness/{ja,en}/` directories. Prefer an already specified language; having both installed does not itself require another question. Explain and resolve conflicting settings.
 5. **Target agent**
-   - Representative configuration files are `.codex/hooks.json` (Codex), `.claude/settings.json` (Claude Code), and `.agents/rules/prompt_pointer.md` (Antigravity). Inspect their contents and the request; directory names alone do not prove an active integration.
+   - Representative configuration files are `.codex/hooks.json` (Codex), `.claude/settings.json` (Claude Code), and `.agents/rules/prompt_pointer.md` / `.agents/hooks.json` (Antigravity). Inspect their contents and the request; directory names alone do not prove an active integration.
    - Google Antigravity has practical operational evidence. Other agents have compatibility mechanisms and isolated tests, not a guarantee of real-world operation.
    - Treat Cursor, GitHub Copilot, and Windsurf only as pointer-compatibility candidates unless the project has separate validation evidence.
    - If multiple agent configurations exist, consider `--agent all` and inspect the actual selection. `--safe-only` defers mixed/review entries; it does not validate every agent integration.
@@ -123,7 +123,7 @@ After dry-run, decide execution policy using these criteria:
    - `axiarch-prompts/`
    - Include only when the user selected `--with-prompts`
 3. **Review required**
-   - `AXIARCH.md` (contains Project Native Language), `AGENTS.md`, `.codex/hooks.json`, `.claude/settings.json`, `CLAUDE.md`, Blueprint indexes, and similar mixed-ownership files
+   - `AXIARCH.md` (contains Project Native Language), `AGENTS.md`, `.codex/hooks.json`, `.claude/settings.json`, `.agents/hooks.json`, `CLAUDE.md`, Blueprint indexes, and similar mixed-ownership files
    - Axiarch-shared Blueprint rules explicitly listed in the manifest
    - Files with `replace-if-local-unchanged` when no base is available, the base path is missing, or the target differs from the base
    - Exceptional cases where Source Repository Files need to be brought into an adopter project

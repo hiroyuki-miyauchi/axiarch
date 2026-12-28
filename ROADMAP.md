@@ -6,12 +6,16 @@
 > 版数とタグ参照はこのソースの公開対象版を示します。未マージのリリース準備ブランチでは未公開の場合があります。導入前に [公開済みRelease](https://github.com/hiroyuki-miyauchi/axiarch/releases/latest) を確認してください。
 > Version metadata and tag references identify this source's intended release. They may be unpublished on an unmerged release-preparation branch; check the published Release before installation.
 
-> **現在の安定版 / Current Stable**: v1.18.0 Cross-Agent, Unicode & WSL Verification\
+> **現在の安定版 / Current Stable**: v1.19.0 Google Antigravity Native Hooks, Skills & Universal Rule Refinement\
 > **ステータス / Status**: Actively Maintained
 
 ---
 
 ## 🇯🇵 ロードマップ
+
+### ✅ v1.19.0 — Google Antigravity ネイティブフック・スキル・Universal ルール拡充（2026-12-28）
+
+Google Antigravity 向けに `.agents/hooks.json`（`SessionStart` / `PreInvocation` / `PreToolUse` / `PostToolUse` + `PostInvocation`）、`.agents/axiarch-overwrite-allow.txt`、`.agents/skills/axiarch-*/SKILL.md` 生成と `init.sh` opt-in、マルチワークスペース・worktree・`stepIdx` 整合・静的検査を追加し、39 Universal ルールペア（PR #71）の実運用知見も統合した。更新手順と検証範囲は [v1.19.0の変更履歴](CHANGELOG.md#1190--2026-12-28) を参照する。
 
 ### ✅ v1.18.0 — 複数エージェント・Unicode・WSL検査（2026-09-15）
 
@@ -715,6 +719,10 @@ AGENTS.md 標準、OpenAI Codex、Claude Code Skills・Subagents・Hooks、GitHu
 ---
 
 ## 🇺🇸 Roadmap
+
+### ✅ v1.19.0 — Google Antigravity Native Hooks, Skills & Universal Rule Refinement (2026-12-28)
+
+Adds native Google Antigravity `.agents/hooks.json` (`SessionStart`, `PreInvocation`, `PreToolUse`, and two-stage `PostToolUse` + `PostInvocation`), `.agents/axiarch-overwrite-allow.txt`, `.agents/skills/axiarch-*/SKILL.md` generation with `init.sh` opt-in, multi-workspace/worktree/`stepIdx` handling, static hook inspection, and additive production lessons across 39 Universal Rule pairs (PR #71). See [v1.19.0 changes](CHANGELOG.md#1190--2026-12-28) for migration and verification limits.
 
 ### ✅ v1.18.0 — Cross-Agent, Unicode & WSL Verification (2026-09-15)
 

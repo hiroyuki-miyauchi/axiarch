@@ -14,6 +14,7 @@
 #     - Codex: update_plan
 #     - Claude Code: TaskCreate / TaskUpdate / TaskList / TaskGet
 #       (TodoWrite only for older runtimes where Task tools are unavailable)
+#     - Google Antigravity: update_steps / update_focus
 # =============================================================================
 
 set -euo pipefail
@@ -252,12 +253,13 @@ write_task_md_ja() {
 
 ## ネイティブタスク状態
 
-Markdown証跡だけでは、CodexやClaude Codeのネイティブなタスク・プラン表示欄は更新されない。利用可能な機能だけを以下に従って併用する。使えない場合は理由を記録し、`axiarch-harness/{lang}/TASK_STATE_PROTOCOL.md` の同等のセッション記録で進める。
+Markdown証跡だけでは、Codex・Claude Code・Google Antigravity のネイティブなタスク・プラン表示欄は更新されない。利用可能な機能だけを以下に従って併用する。使えない場合は理由を記録し、`axiarch-harness/{lang}/TASK_STATE_PROTOCOL.md` の同等のセッション記録で進める。
 
 | ランタイム | 利用可能な場合の操作 |
 |:--|:--|
 | Codex | `update_plan` で短い計画を作成し、進捗ごとに `pending` / `in_progress` / `completed` を更新する |
 | Claude Code | `TaskCreate` / `TaskUpdate` / `TaskList` / `TaskGet` を使用する。古いSDK等でTask toolsがない場合のみ `TodoWrite` にフォールバックする |
+| Google Antigravity | `update_steps` でステップ進捗（`pending` / `in_progress` / `done` 等）を、`update_focus` で現在フェーズを更新する |
 | その他 | ネイティブ機能がなければ理由を記録。現在値の正本はタスクの `state.json`、説明とロード履歴は本Markdownに保持する |
 
 ## サブタスク
@@ -321,12 +323,13 @@ See `axiarch-rules/{lang}/universal/core/300_goal_and_current_state.md` and `axi
 
 ## Native Task State
 
-Markdown evidence alone does not update Codex or Claude Code native task/plan panels. Use the capabilities below only when available. Otherwise record the reason and continue with equivalent session records under `axiarch-harness/{lang}/TASK_STATE_PROTOCOL.md`.
+Markdown evidence alone does not update Codex, Claude Code, or Google Antigravity native task/plan panels. Use the capabilities below only when available. Otherwise record the reason and continue with equivalent session records under `axiarch-harness/{lang}/TASK_STATE_PROTOCOL.md`.
 
 | Runtime | Action When Available |
 |:--|:--|
 | Codex | Create a short plan with `update_plan`, then update each step as `pending`, `in_progress`, or `completed` |
 | Claude Code | Use `TaskCreate` / `TaskUpdate` / `TaskList` / `TaskGet`; fall back to `TodoWrite` only in older runtimes where Task tools are unavailable |
+| Google Antigravity | Use `update_steps` for live checklist progress (`pending`, `in_progress`, `done`, etc.) and `update_focus` for the active phase |
 | Other | Record unavailable native tools. Task `state.json` remains authoritative for current state; keep explanations and load history in this Markdown |
 
 ## Subtasks

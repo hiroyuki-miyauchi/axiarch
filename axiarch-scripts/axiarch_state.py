@@ -65,9 +65,15 @@ def inside(root, relative):
         raise ValueError("expected a project-relative path")
     if has_control_characters(relative):
         raise ValueError("control characters are not supported in paths")
-    path = root / relative
-    if ".." in Path(relative).parts or any(p.is_symlink() for p in (path, *path.parents) if p != root.parent):
+    rel = Path(relative)
+    if not rel.parts or ".." in rel.parts:
         raise ValueError("parent traversal or symlink is not supported")
+    cur = root
+    for part in rel.parts:
+        cur = cur / part
+        if cur.is_symlink():
+            raise ValueError("parent traversal or symlink is not supported")
+    path = root / relative
     path.resolve().relative_to(root.resolve())
     return path
 
@@ -349,7 +355,7 @@ def locked(root):
     state_root.mkdir(exist_ok=True)
     lock = inside(root, ".axiarch/task-state.lock")
     fd = os.open(lock, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
-    with os.fdopen(fd, "a") as stream:
+    with os.fdopen(fd, "a", encoding="utf-8") as stream:
         info = os.fstat(stream.fileno())
         if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid() or info.st_nlink != 1:
             raise ValueError('task lock must be a regular file owned by this user with one link')
@@ -481,7 +487,11 @@ def scaffold(args, root, task_id, session_id, session_dir):
 
 
 def resolve_ids(args, root):
-    sid = args.session or os.environ.get("AXIARCH_SESSION_ID") or os.environ.get("CODEX_THREAD_ID")
+    if os.environ.get("ANTIGRAVITY_AGENT"):
+        runtime_sid = os.environ.get("ANTIGRAVITY_CONVERSATION_ID") or os.environ.get("CODEX_THREAD_ID")
+    else:
+        runtime_sid = os.environ.get("CODEX_THREAD_ID") or os.environ.get("ANTIGRAVITY_CONVERSATION_ID")
+    sid = args.session or os.environ.get("AXIARCH_SESSION_ID") or runtime_sid
     tid = args.task or os.environ.get("AXIARCH_TASK_ID")
     if sid:
         identifier(sid)

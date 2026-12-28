@@ -1,0 +1,45 @@
+{
+  "axiarch": {
+    "enabled": true,
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "axiarch_root=\"$PWD\"; case \"$axiarch_root\" in /*) ;; *) printf '%s\\n' '{\"injectSteps\":[{\"systemMessage\":{\"systemMessage\":\"[TASK STATE WARNING] Axiarch hook: project root unresolved / 正本の場所を特定できません\"}}]}'; printf '%s\\n' 'Axiarch hook: project root unresolved / 正本の場所を特定できません' >&2; exit 0 ;; esac; while [ ! -f \"$axiarch_root/AXIARCH.md\" ] || [ -L \"$axiarch_root/AXIARCH.md\" ]; do [ \"$axiarch_root\" != / ] || { printf '%s\\n' '{\"injectSteps\":[{\"systemMessage\":{\"systemMessage\":\"[TASK STATE WARNING] Axiarch hook: project root unresolved / 正本の場所を特定できません\"}}]}'; printf '%s\\n' 'Axiarch hook: project root unresolved / 正本の場所を特定できません' >&2; exit 0; }; axiarch_root=${axiarch_root%/*}; [ -n \"$axiarch_root\" ] || axiarch_root=/; done; command -v bash >/dev/null 2>&1 && [ -d \"$axiarch_root/axiarch-scripts\" ] && [ ! -L \"$axiarch_root/axiarch-scripts\" ] && [ -f \"$axiarch_root/axiarch-scripts/axiarch-init-task-md.sh\" ] && [ ! -L \"$axiarch_root/axiarch-scripts/axiarch-init-task-md.sh\" ] && [ -r \"$axiarch_root/axiarch-scripts/axiarch-init-task-md.sh\" ] || { printf '%s\\n' '{\"injectSteps\":[{\"systemMessage\":{\"systemMessage\":\"[TASK STATE WARNING] Axiarch hook: script unavailable / フックスクリプトを実行できません\"}}]}'; printf '%s\\n' 'Axiarch hook: script unavailable / フックスクリプトを実行できません' >&2; exit 0; }; CLAUDE_PROJECT_DIR=\"$axiarch_root\" AXIARCH_HOOK_AGENT=antigravity bash \"$axiarch_root/axiarch-scripts/axiarch-init-task-md.sh\""
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "axiarch_root=\"$PWD\"; case \"$axiarch_root\" in /*) ;; *) printf '%s\\n' '{\"injectSteps\":[{\"systemMessage\":{\"systemMessage\":\"[HOOK INPUT WARNING] Axiarch hook: project root unresolved / 正本の場所を特定できません\"}}]}'; printf '%s\\n' 'Axiarch hook: project root unresolved / 正本の場所を特定できません' >&2; exit 0 ;; esac; while [ ! -f \"$axiarch_root/AXIARCH.md\" ] || [ -L \"$axiarch_root/AXIARCH.md\" ]; do [ \"$axiarch_root\" != / ] || { printf '%s\\n' '{\"injectSteps\":[{\"systemMessage\":{\"systemMessage\":\"[HOOK INPUT WARNING] Axiarch hook: project root unresolved / 正本の場所を特定できません\"}}]}'; printf '%s\\n' 'Axiarch hook: project root unresolved / 正本の場所を特定できません' >&2; exit 0; }; axiarch_root=${axiarch_root%/*}; [ -n \"$axiarch_root\" ] || axiarch_root=/; done; command -v bash >/dev/null 2>&1 && [ -d \"$axiarch_root/axiarch-scripts\" ] && [ ! -L \"$axiarch_root/axiarch-scripts\" ] && [ -f \"$axiarch_root/axiarch-scripts/axiarch-boot-reminder.sh\" ] && [ ! -L \"$axiarch_root/axiarch-scripts/axiarch-boot-reminder.sh\" ] && [ -r \"$axiarch_root/axiarch-scripts/axiarch-boot-reminder.sh\" ] || { printf '%s\\n' '{\"injectSteps\":[{\"systemMessage\":{\"systemMessage\":\"[HOOK INPUT WARNING] Axiarch hook: script unavailable / フックスクリプトを実行できません\"}}]}'; printf '%s\\n' 'Axiarch hook: script unavailable / フックスクリプトを実行できません' >&2; exit 0; }; CLAUDE_PROJECT_DIR=\"$axiarch_root\" AXIARCH_HOOK_AGENT=antigravity bash \"$axiarch_root/axiarch-scripts/axiarch-boot-reminder.sh\""
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "write_file|write_to_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "axiarch_root=\"$PWD\"; case \"$axiarch_root\" in /*) ;; *) printf '%s\\n' '{\"decision\":\"deny\",\"reason\":\"Axiarch hook: project root unresolved / 正本の場所を特定できません\"}'; printf '%s\\n' 'Axiarch hook: project root unresolved / 正本の場所を特定できません' >&2; exit 0 ;; esac; while [ ! -f \"$axiarch_root/AXIARCH.md\" ] || [ -L \"$axiarch_root/AXIARCH.md\" ]; do [ \"$axiarch_root\" != / ] || { printf '%s\\n' '{\"decision\":\"deny\",\"reason\":\"Axiarch hook: project root unresolved / 正本の場所を特定できません\"}'; printf '%s\\n' 'Axiarch hook: project root unresolved / 正本の場所を特定できません' >&2; exit 0; }; axiarch_root=${axiarch_root%/*}; [ -n \"$axiarch_root\" ] || axiarch_root=/; done; command -v bash >/dev/null 2>&1 && [ -d \"$axiarch_root/axiarch-scripts\" ] && [ ! -L \"$axiarch_root/axiarch-scripts\" ] && [ -f \"$axiarch_root/axiarch-scripts/axiarch-protect-antifull.sh\" ] && [ ! -L \"$axiarch_root/axiarch-scripts/axiarch-protect-antifull.sh\" ] && [ -r \"$axiarch_root/axiarch-scripts/axiarch-protect-antifull.sh\" ] || { printf '%s\\n' '{\"decision\":\"deny\",\"reason\":\"Axiarch hook: script unavailable / フックスクリプトを実行できません\"}'; printf '%s\\n' 'Axiarch hook: script unavailable / フックスクリプトを実行できません' >&2; exit 0; }; CLAUDE_PROJECT_DIR=\"$axiarch_root\" AXIARCH_HOOK_AGENT=antigravity bash \"$axiarch_root/axiarch-scripts/axiarch-protect-antifull.sh\""
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "axiarch_root=\"$PWD\"; case \"$axiarch_root\" in /*) ;; *) printf '%s\\n' '{}'; printf '%s\\n' 'Axiarch hook: project root unresolved / 正本の場所を特定できません' >&2; exit 0 ;; esac; while [ ! -f \"$axiarch_root/AXIARCH.md\" ] || [ -L \"$axiarch_root/AXIARCH.md\" ]; do [ \"$axiarch_root\" != / ] || { printf '%s\\n' '{}'; printf '%s\\n' 'Axiarch hook: project root unresolved / 正本の場所を特定できません' >&2; exit 0; }; axiarch_root=${axiarch_root%/*}; [ -n \"$axiarch_root\" ] || axiarch_root=/; done; command -v bash >/dev/null 2>&1 && [ -d \"$axiarch_root/axiarch-scripts\" ] && [ ! -L \"$axiarch_root/axiarch-scripts\" ] && [ -f \"$axiarch_root/axiarch-scripts/axiarch-diff-guard.sh\" ] && [ ! -L \"$axiarch_root/axiarch-scripts/axiarch-diff-guard.sh\" ] && [ -r \"$axiarch_root/axiarch-scripts/axiarch-diff-guard.sh\" ] || { printf '%s\\n' '{}'; printf '%s\\n' 'Axiarch hook: script unavailable / フックスクリプトを実行できません' >&2; exit 0; }; CLAUDE_PROJECT_DIR=\"$axiarch_root\" AXIARCH_HOOK_AGENT=antigravity AXIARCH_HOOK_EVENT=PostToolUse bash \"$axiarch_root/axiarch-scripts/axiarch-diff-guard.sh\""
+          }
+        ]
+      }
+    ],
+    "PostInvocation": [
+      {
+        "type": "command",
+        "command": "axiarch_root=\"$PWD\"; case \"$axiarch_root\" in /*) ;; *) case \"${AXIARCH_DIFF_GUARD_MODE:-warn}\" in block) printf '%s\\n' '{\"injectSteps\":[{\"systemMessage\":{\"systemMessage\":\"[DIFF GUARD UNASSESSED] Axiarch hook: project root unresolved / 正本の場所を特定できません\"}},{\"errorMessage\":{\"userMessage\":\"[DIFF GUARD UNASSESSED] Axiarch hook: project root unresolved / 正本の場所を特定できません\"}}],\"terminationBehavior\":\"terminate\"}' ;; *) printf '%s\\n' '{\"injectSteps\":[{\"systemMessage\":{\"systemMessage\":\"[DIFF GUARD UNASSESSED] Axiarch hook: project root unresolved / 正本の場所を特定できません\"}}]}' ;; esac; printf '%s\\n' 'Axiarch hook: project root unresolved / 正本の場所を特定できません' >&2; exit 0 ;; esac; while [ ! -f \"$axiarch_root/AXIARCH.md\" ] || [ -L \"$axiarch_root/AXIARCH.md\" ]; do [ \"$axiarch_root\" != / ] || { case \"${AXIARCH_DIFF_GUARD_MODE:-warn}\" in block) printf '%s\\n' '{\"injectSteps\":[{\"systemMessage\":{\"systemMessage\":\"[DIFF GUARD UNASSESSED] Axiarch hook: project root unresolved / 正本の場所を特定できません\"}},{\"errorMessage\":{\"userMessage\":\"[DIFF GUARD UNASSESSED] Axiarch hook: project root unresolved / 正本の場所を特定できません\"}}],\"terminationBehavior\":\"terminate\"}' ;; *) printf '%s\\n' '{\"injectSteps\":[{\"systemMessage\":{\"systemMessage\":\"[DIFF GUARD UNASSESSED] Axiarch hook: project root unresolved / 正本の場所を特定できません\"}}]}' ;; esac; printf '%s\\n' 'Axiarch hook: project root unresolved / 正本の場所を特定できません' >&2; exit 0; }; axiarch_root=${axiarch_root%/*}; [ -n \"$axiarch_root\" ] || axiarch_root=/; done; command -v bash >/dev/null 2>&1 && [ -d \"$axiarch_root/axiarch-scripts\" ] && [ ! -L \"$axiarch_root/axiarch-scripts\" ] && [ -f \"$axiarch_root/axiarch-scripts/axiarch-diff-guard.sh\" ] && [ ! -L \"$axiarch_root/axiarch-scripts/axiarch-diff-guard.sh\" ] && [ -r \"$axiarch_root/axiarch-scripts/axiarch-diff-guard.sh\" ] || { case \"${AXIARCH_DIFF_GUARD_MODE:-warn}\" in block) printf '%s\\n' '{\"injectSteps\":[{\"systemMessage\":{\"systemMessage\":\"[DIFF GUARD UNASSESSED] Axiarch hook: script unavailable / フックスクリプトを実行できません\"}},{\"errorMessage\":{\"userMessage\":\"[DIFF GUARD UNASSESSED] Axiarch hook: script unavailable / フックスクリプトを実行できません\"}}],\"terminationBehavior\":\"terminate\"}' ;; *) printf '%s\\n' '{\"injectSteps\":[{\"systemMessage\":{\"systemMessage\":\"[DIFF GUARD UNASSESSED] Axiarch hook: script unavailable / フックスクリプトを実行できません\"}}]}' ;; esac; printf '%s\\n' 'Axiarch hook: script unavailable / フックスクリプトを実行できません' >&2; exit 0; }; CLAUDE_PROJECT_DIR=\"$axiarch_root\" AXIARCH_HOOK_AGENT=antigravity AXIARCH_HOOK_EVENT=PostInvocation bash \"$axiarch_root/axiarch-scripts/axiarch-diff-guard.sh\""
+      }
+    ]
+  }
+}

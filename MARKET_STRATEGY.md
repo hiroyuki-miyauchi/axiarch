@@ -43,7 +43,7 @@ Axiarch が注力すべき市場は「より賢いプロンプト」ではなく
 
 | 対象 | 市場上の意味 | Axiarch の接続点 | 戦略上の扱い |
 |:-----|:-------------|:-----------------|:-------------|
-| Google Antigravity | editor、terminal、browser に直接アクセスする agent-first IDE として、長い自律タスクの需要が強い | `.agents/rules/prompt_pointer.md`、Axiarchのルールロード、実運用知見 | 実運用（ドッグフーディング）で稼働確認済みの主対象（最初の実証対象）。agent-first時代の品質床として訴求する |
+| Google Antigravity | editor、terminal、browser に直接アクセスする agent-first IDE として、長い自律タスクの需要が強い | `.agents/rules/prompt_pointer.md`、`.agents/hooks.json`、Axiarchのルールロード、実運用知見 | 実運用（ドッグフーディング）で稼働確認済みの主対象（最初の実証対象）。agent-first時代の品質床として訴求する |
 | OpenAI Codex | `AGENTS.md` をプロジェクト指示として扱い、hook も公式に持つエージェント環境 | `AGENTS.md`、`.codex/hooks.json`、Axiarch診断、作業文書3点セット、`update_plan` | 未実証の対応候補。動作保証なし |
 | Claude Code | `CLAUDE.md`、memory、hooks、skills、subagents により、継続的な指示、支援ファイル、専門コンテキスト、実行前後の制御を組み合わせられる環境 | `CLAUDE.md`、`.claude/settings.json`、UserPromptSubmit、PreToolUse、SessionStart、Task tools、optional skills/subagents | 未実証の対応候補。動作保証なし |
 

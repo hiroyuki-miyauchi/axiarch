@@ -91,7 +91,18 @@ def context_text(root, session):
 
 
 def review(data, root, session):
-    prompt = data.get('prompt', '')
+    has_prompt = 'prompt' in data
+    has_last = 'lastUserInput' in data
+    if has_prompt and has_last:
+        if data['prompt'] != data['lastUserInput']:
+            raise ValueError('conflicting prompt and lastUserInput')
+        prompt = data['prompt']
+    elif has_prompt:
+        prompt = data['prompt']
+    elif has_last:
+        prompt = data['lastUserInput']
+    else:
+        prompt = ''
     if not isinstance(prompt, str) or '\x00' in prompt:
         raise ValueError('prompt must be a string without NUL')
     if not prompt:
@@ -125,6 +136,9 @@ def main():
 if __name__ == '__main__':
     try:
         main()
-    except (OSError, ValueError, TypeError) as error:
+    except OSError as error:
+        print('Scope review unavailable / 作業範囲の補助検査を確認できません: ' + (error.strerror or type(error).__name__), file=sys.stderr)
+        sys.exit(2)
+    except (ValueError, TypeError) as error:
         print('Scope review unavailable / 作業範囲の補助検査を確認できません: ' + str(error), file=sys.stderr)
         sys.exit(2)

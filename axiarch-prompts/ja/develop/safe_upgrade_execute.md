@@ -31,7 +31,7 @@ Universal（Class S）の普遍憲法、Blueprint（Class A）の固有ルール
 追加で `axiarch-manifest.json`、`axiarch-scripts/axiarch-upgrade.sh`、`axiarch-scripts/axiarch_upgrade.py`、`axiarch-scripts/README.md` を確認し、所有境界と診断・終了コードを把握します。Git手順は `axiarch-rules/{lang}/universal/engineering/000_engineering_standards.md` の該当節、導入状態は `.axiarch/version.json` と `.axiarch/upgrade-result.json`、関連するBlueprintを確認します。存在しないファイルは未導入として記録します。
 旧導入先で更新エンジンが不足する場合は、ユーザー指定のタグまたはコミットに固定したAxiarchソース一式を一意な一時ディレクトリへ取得します。シェル単体では必要なPython補助ファイルが不足します。取得したソースの `axiarch-scripts/axiarch-upgrade.sh` を `--source` と `--target` の明示指定で実行し、採用先の既存ファイルを先に置き換えません。
 
-固定版ソースの取得元例は `https://github.com/hiroyuki-miyauchi/axiarch/archive/refs/tags/v1.18.0.tar.gz` です。実行する版・コミットは依頼に合わせて確定し、Unreleasedの機能が過去のタグに含まれると仮定しません。
+固定版ソースの取得元例は `https://github.com/hiroyuki-miyauchi/axiarch/archive/refs/tags/v1.19.0.tar.gz` です。実行する版・コミットは依頼に合わせて確定し、Unreleasedの機能が過去のタグに含まれると仮定しません。
 
 # Phase 1: Upgrade Scope Resolution (更新スコープの確定)
 
@@ -50,8 +50,9 @@ Universal（Class S）の普遍憲法、Blueprint（Class A）の固有ルール
    - `--lang ja|en|both` を、プロジェクトの `Project Native Language` と保持言語に合わせて決める。
    - `axiarch-rules/{ja,en}/` と `axiarch-harness/{ja,en}/` の実在を突合します。両言語が存在するだけで質問に戻らず、指定済みの言語を優先します。設定の不整合は原因を示して整理します。
 5. **対象エージェント**
-   - 代表的な設定ファイルは `.codex/hooks.json`（Codex）、`.claude/settings.json`（Claude Code）、`.agents/rules/prompt_pointer.md`（Antigravity）です。実ファイルと依頼範囲を確認し、ディレクトリ名だけで稼働済みと判断しません。
+   - 代表的な設定ファイルは `.codex/hooks.json`（Codex）、`.claude/settings.json`（Claude Code）、`.agents/rules/prompt_pointer.md` / `.agents/hooks.json`（Antigravity）です。実ファイルと依頼範囲を確認し、ディレクトリ名だけで稼働済みと判断しません。
    - Google Antigravityは実務で実証済みです。他エージェントは互換機構と隔離テストの対象であり、実務での動作保証はありません。
+   - Cursor、GitHub Copilot、Windsurf は別途の検証根拠がない限りポインター互換候補として扱います。
    - 複数エージェントの設定がある場合は `--agent all` を候補にし、実際の対象設定を確認します。`--safe-only` ではmixed/reviewを保留しますが、全エージェントの実動作を保証するものではありません。
 6. **任意層**
    - `axiarch-prompts/` は任意。ユーザーが明示した場合のみ `--with-prompts` を付ける。
@@ -122,7 +123,7 @@ dry-run後、以下の基準で実行方針を決めてください。
    - `axiarch-prompts/`
    - ユーザーが `--with-prompts` を指定した場合のみ対象
 3. **レビュー必須**
-   - `AXIARCH.md`（Project Native Languageを含む）, `AGENTS.md`, `.codex/hooks.json`, `.claude/settings.json`, `CLAUDE.md`, Blueprint indexなど
+   - `AXIARCH.md`（Project Native Languageを含む）, `AGENTS.md`, `.codex/hooks.json`, `.claude/settings.json`, `.agents/hooks.json`, `CLAUDE.md`, Blueprint indexなど
    - manifestに明示されたAxiarch共有Blueprintルール
    - `replace-if-local-unchanged` でbaseなし差分、base欠落、base不一致になったファイル
    - Source Repository Filesを採用先へ持ち込む必要がある例外ケース

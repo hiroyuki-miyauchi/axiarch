@@ -34,7 +34,7 @@ class PlatformBoundaryTests(unittest.TestCase):
     def test_helpers_reject_missing_posix_support_before_mutation(self):
         before = self.snapshot()
         for script in ('axiarch_state.py', 'axiarch_setup.py', 'axiarch_upgrade.py',
-                       'axiarch_hook.py', 'axiarch_inspect.py'):
+                       'axiarch_hook.py', 'axiarch_inspect.py', 'axiarch_scope.py'):
             with self.subTest(script=script):
                 if os.name == 'nt':
                     command = [sys.executable, SCRIPTS / script]
@@ -119,6 +119,32 @@ class PlatformBoundaryTests(unittest.TestCase):
                 self.assertNotIn('Traceback', result.stderr)
                 payload = json.loads(result.stdout)
                 self.assertEqual(payload.get('decision') == 'block', mode == 'block')
+                self.assertEqual(self.snapshot(), before)
+
+    def test_diff_guard_reports_unsupported_runtime_in_antigravity_format(self):
+        before = self.snapshot()
+        for event, mode in (('PostToolUse', 'warn'), ('PostInvocation', 'warn'), ('PostInvocation', 'block')):
+            with self.subTest(event=event, mode=mode):
+                env = dict(self.env, AXIARCH_DIFF_GUARD_MODE=mode,
+                           AXIARCH_DIFF_HOOK_FORMAT='antigravity', AXIARCH_DIFF_HOOK_EVENT=event)
+                if os.name == 'nt':
+                    command = [sys.executable, SCRIPTS / 'axiarch_diff.py']
+                else:
+                    code = ('import sys; sys.path.insert(0,sys.argv[1]); import axiarch_diff; '
+                            'axiarch_diff.os.name="nt"; sys.exit(axiarch_diff.main())')
+                    command = [sys.executable, '-c', code, SCRIPTS]
+                result = subprocess.run([str(a) for a in command], cwd=self.target, env=env,
+                                        input='', text=True, encoding='utf-8', errors='replace',
+                                        capture_output=True, timeout=90)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn('AXIARCH_PLATFORM_UNSUPPORTED', result.stderr)
+                self.assertNotIn('Traceback', result.stderr)
+                payload = json.loads(result.stdout)
+                if event == 'PostToolUse':
+                    self.assertEqual(payload, {})
+                else:
+                    self.assertIn('injectSteps', payload)
+                    self.assertEqual(payload.get('terminationBehavior') == 'terminate', mode == 'block')
                 self.assertEqual(self.snapshot(), before)
 
 

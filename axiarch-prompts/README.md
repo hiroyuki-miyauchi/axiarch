@@ -6,11 +6,14 @@
 
 ### 使い方
 
-**方法 A — Claude Code スラッシュコマンド（v1.13.0+、推奨）**
+**方法 A — Claude Code スラッシュコマンド / Google Antigravity スキル（v1.13.0+、推奨）**
 
-1. 一度だけ生成: `bash axiarch-scripts/axiarch-prompts-install.sh`（`init.sh` で Claude Code を選びプロンプトをコピーした場合は opt-in で生成済み）
-2. Claude Code で `/axiarch-<name>` を入力（例: `/axiarch-feature-development`、`/axiarch-fullstack-qa-audit`）
-3. 必要なら同じ行に追加指示を書く（`$ARGUMENTS` として渡る）
+1. 一度だけ生成:
+   - Claude Code: `bash axiarch-scripts/axiarch-prompts-install.sh`（または `--agent claude`。`init.sh` で Claude Code を選びプロンプトをコピーした場合は opt-in で生成済み）
+   - Google Antigravity: `bash axiarch-scripts/axiarch-prompts-install.sh --agent antigravity`（`.agents/skills/axiarch-<name>/SKILL.md` を生成。`init.sh` で Antigravity を選びプロンプトをコピーした場合も opt-in で生成可能）
+   - 両方同時: `bash axiarch-scripts/axiarch-prompts-install.sh --agent all`
+2. 呼び出し: Claude Code では `/axiarch-<name>`（例: `/axiarch-feature-development`、`/axiarch-fullstack-qa-audit`）、Antigravity では生成された `axiarch-<name>` スキルを利用
+3. 必要なら追加指示を添える（Claude Code では `$ARGUMENTS` として渡る）
 
 生成コマンドは導入先の正本プロンプトを読むよう指示するポインターです。実際の読み込みや手順遵守はエージェント側で確認します。タイトル・言語・ファイル構成を変えた際は `axiarch-scripts/axiarch-prompts-install.sh` を再実行します。導入先の `axiarch-prompts/{lang}/`、`AXIARCH.md`、該当言語の `axiarch-rules/{lang}/LOADING_PROTOCOL.md` が必要です。`--source` は互換入力として受理しますが、別の場所のファイルを暗黙にコピーしません。
 
@@ -28,11 +31,11 @@ Automatic language selection shares the parser used by initial setup and session
 4. 内容をコピーしてAIエージェントのチャットに貼り付ける
 5. 具体的な対象と目的を添えて実行する。提示済みの要件で着手し、不可欠な不足情報だけ確認する
 
-> エージェント別の生成対象: この補助ツールは `.claude/commands/` 向けのファイルだけ生成します。Claude Codeを含む他エージェントはAxiarchでの実務動作が未実証で、動作保証はしません。Google Antigravityの実務実証と、この生成機能の検証は別です。他の導入方法では方法Bまたは `AGENTS.md` から正本を参照します。
+> エージェント別の生成対象: この補助ツールは既定（`--agent claude`）で `.claude/commands/`、`--agent antigravity` で `.agents/skills/axiarch-*/SKILL.md`、`--agent all` で両方を生成します。Claude Codeを含む他エージェントはAxiarchでの実務動作が未実証で、動作保証はしません。Google Antigravityの実務実証と、この生成機能の検証は別です。他の導入方法では方法Bまたは `AGENTS.md` から正本を参照します。
 
 > **注意**: 既定では日本語・英語ディレクトリを両方保持します。単一言語運用に明示的に固定する場合だけ、`axiarch-rules/` と同様に、使用しない方の言語ディレクトリをレビューして削除できます。
 
-> ネイティブタスク状態: 適用範囲に応じ、利用可能な場合にCodexの `update_plan`、Claude CodeのTask toolsを併用します。利用できない場合は理由を記録して作業を継続します。`.axiarch/sessions/{session_id}/` の3文書は現在タスク用のMarkdown証跡で、UIを自動更新しません。H0/H1の軽量な扱いは `AXIARCH.md` を参照してください。
+> ネイティブタスク状態: 適用範囲に応じ、利用可能な場合にCodexの `update_plan`、Claude CodeのTask tools、Google Antigravityの `update_steps` / `update_focus` を併用します。利用できない場合は理由を記録して作業を継続します。`.axiarch/sessions/{session_id}/` の3文書は現在タスク用のMarkdown証跡で、UIを自動更新しません。H0/H1の軽量な扱いは `AXIARCH.md` を参照してください。
 
 > **実行ハーネスとの関係**: これらのプロンプトは `AXIARCH.md` と `axiarch-harness/` の代替ではありません。ハーネスエンジニアリングとして扱う実行、監査、証跡、人間承認、サブエージェント委任の境界は、常に `AXIARCH.md` と関連する harness protocol を正本として確認してください。
 
@@ -169,11 +172,14 @@ This directory contains **reusable prompt templates** designed to elevate the qu
 
 ### Usage
 
-**Option A — Claude Code slash commands (v1.13.0+, recommended)**
+**Option A — Claude Code slash commands / Google Antigravity skills (v1.13.0+, recommended)**
 
-1. Generate once: `bash axiarch-scripts/axiarch-prompts-install.sh` (already generated opt-in if you chose Claude Code and copied prompts during `init.sh`)
-2. In Claude Code, type `/axiarch-<name>` (e.g. `/axiarch-feature-development`, `/axiarch-fullstack-qa-audit`)
-3. Optionally add instructions on the same line (passed as `$ARGUMENTS`)
+1. Generate once:
+   - Claude Code: `bash axiarch-scripts/axiarch-prompts-install.sh` (or `--agent claude`; already generated opt-in if you chose Claude Code and copied prompts during `init.sh`)
+   - Google Antigravity: `bash axiarch-scripts/axiarch-prompts-install.sh --agent antigravity` (generates `.agents/skills/axiarch-<name>/SKILL.md`; also available opt-in during `init.sh` when choosing Antigravity and copying prompts)
+   - Both: `bash axiarch-scripts/axiarch-prompts-install.sh --agent all`
+2. Invoke: in Claude Code, type `/axiarch-<name>` (e.g. `/axiarch-feature-development`, `/axiarch-fullstack-qa-audit`); in Antigravity, invoke the generated `axiarch-<name>` skill
+3. Optionally add extra instructions (passed as `$ARGUMENTS` in Claude Code)
 
 Generated commands instruct the agent to read an installed canonical prompt; actual reading and adherence still need verification. Regenerate after changing titles, language or file layout. The target must contain `axiarch-prompts/{lang}/`, `AXIARCH.md` and the selected language's `axiarch-rules/{lang}/LOADING_PROTOCOL.md`. `--source` is accepted for compatibility but never implicitly copies external files.
 
@@ -187,11 +193,11 @@ New commands include a content hash; only unmodified generated files are replace
 4. Copy the content and paste it into your AI agent's chat
 5. Include the target and objective. The agent starts from supplied requirements and asks only for essential missing information.
 
-> Generated adapter scope: This helper only generates files under `.claude/commands/`. Axiarch operation with Claude Code and other agents remains unverified, with no operation guarantee. Practical validation with Google Antigravity is separate from testing this generator. Other workflows may use Option B or reference the canonical prompt through `AGENTS.md`.
+> Generated adapter scope: This helper generates `.claude/commands/` by default (`--agent claude`), `.agents/skills/axiarch-*/SKILL.md` with `--agent antigravity`, or both with `--agent all`. Axiarch operation with Claude Code and other agents remains unverified, with no operation guarantee. Practical validation with Google Antigravity is separate from testing this generator. Other workflows may use Option B or reference the canonical prompt through `AGENTS.md`.
 
 > **Note**: Keep both Japanese and English directories by default. Only when intentionally fixing the project to single-language operation, review and remove the unused language directory, as with `axiarch-rules/`.
 
-> Native task state: Within the applicable scope, use Codex `update_plan` or Claude Code Task tools when available. Otherwise record the limitation and continue. The three Markdown records under `.axiarch/sessions/{session_id}/` do not update the native UI automatically. See `AXIARCH.md` for lighter H0/H1 handling.
+> Native task state: Within the applicable scope, use Codex `update_plan`, Claude Code Task tools, or Google Antigravity `update_steps` / `update_focus` when available. Otherwise record the limitation and continue. The three Markdown records under `.axiarch/sessions/{session_id}/` do not update the native UI automatically. See `AXIARCH.md` for lighter H0/H1 handling.
 
 > **Execution harness relationship**: These prompts do not replace `AXIARCH.md` or `axiarch-harness/`. Harness Engineering boundaries for execution, audit, evidence, human approval, and subagent delegation must always be checked against `AXIARCH.md` and the relevant harness protocol as the source of truth.
 

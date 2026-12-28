@@ -71,6 +71,9 @@ Desktop.ini
 .codex/projects/
 .codex/hooks.local.json
 
+# Google Antigravity: ignore locally-generated skill adapters; allow committed team config (rules/prompt_pointer.md, hooks.json)
+.agents/skills/axiarch-*/
+
 # Axiarch per-task working documents (regenerated per session, never committed)
 .axiarch/.gitignore
 task.md

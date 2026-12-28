@@ -19,8 +19,8 @@
 > 版数とタグ参照はこのソースの公開対象版を示します。未マージのリリース準備ブランチでは未公開の場合があります。導入前に [公開済みRelease](https://github.com/hiroyuki-miyauchi/axiarch/releases/latest) を確認してください。
 > Version metadata and tag references identify this source's intended release. They may be unpublished on an unmerged release-preparation branch; check the published Release before installation.
 
-> 安定版: `1.18.0`。以下の導入・更新例はこの版のタグを参照します。既存の導入先はdry-runで差分を確認し、固有状態を保持して更新してください。[v1.18.0の変更履歴](CHANGELOG.md#1180--2026-09-15)
-> Stable release: `1.18.0`. Installation and upgrade examples below reference this version. Existing adopters should review a dry-run and preserve project-specific state when upgrading. [v1.18.0 changes](CHANGELOG.md#1180--2026-09-15)
+> 安定版: `1.19.0`。以下の導入・更新例はこの版のタグを参照します。既存の導入先はdry-runで差分を確認し、固有状態を保持して更新してください。[v1.19.0の変更履歴](CHANGELOG.md#1190--2026-12-28)
+> Stable release: `1.19.0`. Installation and upgrade examples below reference this version. Existing adopters should review a dry-run and preserve project-specific state when upgrading. [v1.19.0 changes](CHANGELOG.md#1190--2026-12-28)
 
 ---
 
@@ -142,7 +142,7 @@ Axiarch uses AXIARCH.md as its canonical protocol and provides optional agent ad
 |:----------------|:------|:--------------|:----------|
 | 未実証・動作保証なし / Unverified compatibility candidate | **OpenAI Codex** | `AGENTS.md` adapter + `.codex/hooks.json` | `AXIARCH.md` |
 | 未実証・動作保証なし / Unverified compatibility candidate | **Claude Code** | `CLAUDE.md` adapter + `.claude/settings.json` (4 hooks) | `AXIARCH.md` |
-| ✅ **Production-Validated Primary** — 実運用で稼働確認済み / Production-validated primary | **Google Antigravity** | `.agents/rules/prompt_pointer.md` adapter | `AXIARCH.md` |
+| ✅ **Production-Validated Primary** — 実運用で稼働確認済み / Production-validated primary | **Google Antigravity** | `.agents/rules/prompt_pointer.md` adapter + `.agents/hooks.json` | `AXIARCH.md` |
 | ⚠️ **Extended Pointer Only** — 拡張ポインターのみ（未検証・動作保証なし） / Extended pointer only (unverified, no operation guarantee) | **Cursor** | `.cursor/rules/*.mdc` adapter | `AXIARCH.md` |
 | ⚠️ **Extended Pointer Only** — 拡張ポインターのみ（未検証・動作保証なし） / Extended pointer only (unverified, no operation guarantee) | **GitHub Copilot** | `.github/copilot-instructions.md` adapter | `AXIARCH.md` |
 | ⚠️ **Extended Pointer Only** — 拡張ポインターのみ（未検証・動作保証なし） / Extended pointer only (unverified, no operation guarantee) | **Windsurf** | `.windsurfrules` adapter | `AXIARCH.md` |
@@ -334,6 +334,7 @@ Microsoft Azureのlanding zone、Microsoft Entra、Azure Policy、IaC、managed 
 | `axiarch-manifest.json` | 🔷 **任意（安全アップグレード推奨）** / **Optional (recommended for safe upgrades)** | Axiarch本体ファイル、Axiarch共有Blueprint、プロジェクト固有Blueprint、任意ファイル、本体リポジトリ専用ファイルの所有境界を定義するアップグレード用マニフェスト / Upgrade ownership manifest separating Axiarch-owned files, Axiarch-shared Blueprint rules, project-owned Blueprint state, optional files, and source-repository-only files |
 | `.codex/hooks.json` | 🔶 **Codex hook利用時のみ** / **Codex hook use only** | Codex固有のhook設定。`init.sh` で自動コピー / Codex-specific hook config. Auto-copied by `init.sh` |
 | `.agents/rules/prompt_pointer.md` | 🔶 **Antigravity のみ** / **Antigravity only** | Antigravity固有のポインター / Antigravity-specific pointer |
+| `.agents/hooks.json` | 🔶 **Antigravity hook利用時のみ** / **Antigravity hook use only** | Antigravity固有のhook設定（SessionStart / PreInvocation / PreToolUse / PostToolUse + PostInvocation）。`init.sh` で自動コピー / Antigravity-specific hook config (`SessionStart` / `PreInvocation` / `PreToolUse` / `PostToolUse` + `PostInvocation`). Auto-copied by `init.sh` |
 | `.cursor/rules/axiarch.mdc` | 🔶 **Cursor のみ** / **Cursor only** | Cursor固有のポインター。`init.sh` で自動コピー / Cursor-specific pointer. Auto-copied by `init.sh` |
 | `.github/copilot-instructions.md` | 🔶 **Copilot のみ** / **Copilot only** | Copilot固有のポインター。`init.sh` で自動コピー / Copilot-specific pointer. Auto-copied by `init.sh` |
 | `.windsurfrules` | 🔶 **Windsurf のみ** / **Windsurf only** | Windsurf固有のポインター。`init.sh` で自動コピー / Windsurf-specific pointer. Auto-copied by `init.sh` |
@@ -364,29 +365,29 @@ Microsoft Azureのlanding zone、Microsoft Entra、Azure Policy、IaC、managed 
 
 ```bash
 # 変更計画だけ確認 / Preview the plan only
-bash axiarch-scripts/axiarch-upgrade.sh --to v1.18.0 --dry-run
+bash axiarch-scripts/axiarch-upgrade.sh --to v1.19.0 --dry-run
 
 # 古い採用先で helper が未導入の場合 / When the helper is not installed yet
 # TMPDIR（未指定・空なら/tmp）内に専用領域を作成 / Use TMPDIR, defaulting to /tmp if unset or empty
 axiarch_bootstrap_dir="$(mktemp -d "${TMPDIR:-/tmp}/axiarch-bootstrap.XXXXXXXX")" &&
 curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --connect-timeout 15 --max-time 120 \
-  https://raw.githubusercontent.com/hiroyuki-miyauchi/axiarch/v1.18.0/axiarch-scripts/axiarch-upgrade.sh \
+  https://raw.githubusercontent.com/hiroyuki-miyauchi/axiarch/v1.19.0/axiarch-scripts/axiarch-upgrade.sh \
   -o "$axiarch_bootstrap_dir/download.part" &&
 mv "$axiarch_bootstrap_dir/download.part" "$axiarch_bootstrap_dir/axiarch-upgrade.sh"
 # 取得成功と内容・提供元を確認後に実行 / Run after checking successful download, contents and source
-test -n "$axiarch_bootstrap_dir" && bash "$axiarch_bootstrap_dir/axiarch-upgrade.sh" --target "$(pwd)" --to v1.18.0 --dry-run
+test -n "$axiarch_bootstrap_dir" && bash "$axiarch_bootstrap_dir/axiarch-upgrade.sh" --target "$(pwd)" --to v1.19.0 --dry-run
 
 # Codex向けの安全更新だけ反映 / Apply only safe Codex-oriented updates
-bash axiarch-scripts/axiarch-upgrade.sh --to v1.18.0 --agent codex --safe-only --apply
+bash axiarch-scripts/axiarch-upgrade.sh --to v1.19.0 --agent codex --safe-only --apply
 
 # 非対話CI等で人間承認済みの計画を反映 / Apply a human-approved reviewed plan non-interactively
-bash axiarch-scripts/axiarch-upgrade.sh --to v1.18.0 --safe-only --apply --yes
+bash axiarch-scripts/axiarch-upgrade.sh --to v1.19.0 --safe-only --apply --yes
 
 # 任意プロンプトも明示的に含めて確認 / Preview with optional prompts explicitly included
-bash axiarch-scripts/axiarch-upgrade.sh --to v1.18.0 --safe-only --with-prompts --dry-run
+bash axiarch-scripts/axiarch-upgrade.sh --to v1.19.0 --safe-only --with-prompts --dry-run
 
 # グループごとに対話選択 / Choose each group interactively
-bash axiarch-scripts/axiarch-upgrade.sh --to v1.18.0 --interactive
+bash axiarch-scripts/axiarch-upgrade.sh --to v1.19.0 --interactive
 ```
 
 | 選択肢 / Choice | 意味 / Meaning |
@@ -404,23 +405,23 @@ bash axiarch-scripts/axiarch-upgrade.sh --to v1.18.0 --interactive
 | 1. `AXIARCH.md` + `AGENTS.md` adapter + `axiarch-rules/` + `axiarch-harness/` をコピー（`axiarch-prompts/` は任意） | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | 2. `.codex/hooks.json` を配置 | ✅ hook利用時に `init.sh` 自動 / Auto via `init.sh` when using hooks | ❌ 不要 | ❌ 不要 | ❌ 不要 | ❌ 不要 | ❌ 不要 |
 | 3. `CLAUDE.md` + `.claude/settings.json` (4 hooks: SessionStart/UserPromptSubmit/PreToolUse/PostToolUse) 配置 | ❌ 不要 | ✅ hook利用時に `init.sh` 自動 / Auto via `init.sh` when using hooks | ❌ 不要 | ❌ 不要 | ❌ 不要 | ❌ 不要 |
-| 4. `.agents/rules/prompt_pointer.md` を配置 | ❌ 不要 | ❌ 不要 | ✅ **必須** | ❌ 不要 | ❌ 不要 | ❌ 不要 |
-| 5. 追加設定 | — (`AGENTS.md` adapter + hooks native) | — (4 hooks 自動配線済み) | — | 任意・未検証: `.cursor/rules/*.mdc` | 任意・未検証: `.github/copilot-instructions.md` | 任意・未検証: `.windsurfrules` |
+| 4. `.agents/rules/prompt_pointer.md` + `.agents/hooks.json` を配置 | ❌ 不要 | ❌ 不要 | ✅ ポインター必須 + hook利用時に `init.sh` 自動 / Pointer required + hooks auto via `init.sh` | ❌ 不要 | ❌ 不要 | ❌ 不要 |
+| 5. 追加設定 | — (`AGENTS.md` adapter + hooks native) | — (4 hooks 自動配線済み) | 任意: `axiarch-prompts-install.sh --agent antigravity` でスキル生成 / Optional: generate skills via `axiarch-prompts-install.sh --agent antigravity` | 任意・未検証: `.cursor/rules/*.mdc` | 任意・未検証: `.github/copilot-instructions.md` | 任意・未検証: `.windsurfrules` |
 
 3製品の入口・信頼設定・作業コピー・日英・OSの確認範囲は [エージェント互換性](axiarch-scripts/AGENT_COMPATIBILITY.md) を参照してください。 / See [agent compatibility](axiarch-scripts/AGENT_COMPATIBILITY.md) for product entrypoints, trust, worktrees, language and OS boundaries.
 
-### 🛡️ Codex / Claude Code Hook補強機構 / Hook Reinforcement Mechanism (v1.11.0 — 4 hooks + TTL + Task Boundary + Diff Guard + Native Task State)
+### 🛡️ Codex / Claude Code / Antigravity Hook補強機構 / Hook Reinforcement Mechanism (v1.11.0+ — 4-Role Hooks + TTL + Task Boundary + Diff Guard + Native Task State)
 
-> **JA**: Codex / Claude Code 採用プロジェクトでは、`.codex/hooks.json` または `.claude/settings.json` を導入した場合に、**4 種類のフック**が AXIARCH.md プロトコルの**「Reminder + Physical Block + Bootstrap + Diff Guard」補強**を担います。AI が「軽い会話だから」と LOADING_PROTOCOL をスキップする問題、Anti-Full-Overwrite 違反、`task.md` 記録忘却、大きくなりすぎた差分の見落としを、対応環境では検出しやすくします。v1.6.0+のTTL二段階出力（既定30分）は繰り返す補足を短くします。現行の全体トークン使用量の削減率は検証しておらず、効果は作業と再表示の頻度に依存します。**v1.8.0+ では Check D Task Boundary Detection** を追加し、現プロンプトの domain keyword と必須トリオ（task.md / implementation_plan.md / walkthrough.md）を機械比較。**v1.9.0+ では PostToolUse diff guard** により、Edit / MultiEdit / Write 後の差分規模を warn / block できます。現在の実装は3文書をセッション別に保持し、共有現在値はタスクJSONで管理します。Codex `update_plan` と Claude Code `TaskCreate` / `TaskUpdate` / `TaskList` / `TaskGet` は利用可能な場合に併用します。
+> **JA**: Codex / Claude Code / Google Antigravity 採用プロジェクトでは、`.codex/hooks.json`、`.claude/settings.json`、または `.agents/hooks.json` を導入した場合に、**4 役割のフック**が AXIARCH.md プロトコルの**「Reminder + Physical Block + Bootstrap + Diff Guard」補強**を担います。AI が「軽い会話だから」と LOADING_PROTOCOL をスキップする問題、Anti-Full-Overwrite 違反、`task.md` 記録忘却、大きくなりすぎた差分の見落としを、対応環境では検出しやすくします。v1.6.0+のTTL二段階出力（既定30分）は繰り返す補足を短くします。現行の全体トークン使用量の削減率は検証しておらず、効果は作業と再表示の頻度に依存します。**v1.8.0+ では Check D Task Boundary Detection** を追加し、現プロンプトの domain keyword と必須トリオ（task.md / implementation_plan.md / walkthrough.md）を機械比較。**v1.9.0+ では PostToolUse diff guard** により、編集後の差分規模を warn / block できます（Antigravity は元のツール出力を壊さないよう `PostToolUse` + `PostInvocation` の 2 段階で通知します）。現在の実装は3文書をセッション別に保持し、共有現在値はタスクJSONで管理します。Codex `update_plan`、Claude Code `TaskCreate` / `TaskUpdate` / `TaskList` / `TaskGet`、Google Antigravity `update_steps` / `update_focus` は利用可能な場合に併用します。
 >
-> **EN**: Codex / Claude Code adopter projects can enable `.codex/hooks.json` or `.claude/settings.json`, each containing **four hooks** that reinforce the AXIARCH.md protocol through **Reminder + Physical Block + Bootstrap + Diff Guard**. In supported environments, this makes it easier to detect skipped LOADING_PROTOCOL steps on "casual" prompts, Anti-Full-Overwrite violations, missing task.md recording, and large diff growth. Two-stage TTL (default 30 min) shortens repeated reminders. No current total-token reduction rate is established; savings depend on the task and reminder frequency. **v1.8.0+ Check D Task Boundary Detection** mechanically compares current-prompt domain keywords against the mandatory trio (task.md / implementation_plan.md / walkthrough.md). **v1.9.0+ PostToolUse diff guard** can warn or block after Edit / MultiEdit / Write when the diff exceeds configured thresholds. The current implementation preserves the three documents per session and manages shared current state in task JSON. Use Codex `update_plan` and Claude Code `TaskCreate` / `TaskUpdate` / `TaskList` / `TaskGet` when available.
+> **EN**: Codex, Claude Code, and Google Antigravity adopter projects can enable `.codex/hooks.json`, `.claude/settings.json`, or `.agents/hooks.json` to reinforce the AXIARCH.md protocol through **Reminder + Physical Block + Bootstrap + Diff Guard**. In supported environments, this makes it easier to detect skipped LOADING_PROTOCOL steps on "casual" prompts, Anti-Full-Overwrite violations, missing task.md recording, and large diff growth. Two-stage TTL (default 30 min) shortens repeated reminders. No current total-token reduction rate is established; savings depend on the task and reminder frequency. **v1.8.0+ Check D Task Boundary Detection** mechanically compares current-prompt domain keywords against the mandatory trio (task.md / implementation_plan.md / walkthrough.md). **v1.9.0+ PostToolUse diff guard** can warn or block after file edits when the diff exceeds configured thresholds (Antigravity uses a non-destructive two-stage `PostToolUse` + `PostInvocation` flow). The current implementation preserves the three documents per session and manages shared current state in task JSON. Use Codex `update_plan`, Claude Code `TaskCreate` / `TaskUpdate` / `TaskList` / `TaskGet`, and Google Antigravity `update_steps` / `update_focus` when available.
 
 | フック / Hook | 発火タイミング / Fires when | 役割 / Role | スクリプト / Script |
 |:--|:--|:--|:--|
 | `SessionStart` | 会話開始時 / Conversation start | 3つの現在タスク文書をsession bootstrap + AXIARCH.md reminder 注入 / Bootstrap per session three current-task docs + inject AXIARCH.md reminder | `axiarch-scripts/axiarch-init-task-md.sh` + `axiarch-scripts/axiarch-task-state.sh` |
-| `UserPromptSubmit` | 毎プロンプト送信時 / Every user prompt | system reminder（事実陳述 + 動的違反検出 A/B/C + **v1.6.0+ TTL 短縮版** + **v1.8.0+ Check D Task Boundary Detection**）注入 / Inject factual reminder + dynamic violations A/B/C + v1.6.0+ TTL short-circuit + **v1.8.0+ Check D task-boundary detection** | `axiarch-scripts/axiarch-boot-reminder.sh` |
-| `PreToolUse` (Claude: `Write`; Codex: `apply_patch`) | 対象編集toolの直前 / Before the configured editing tool | 対応環境で既存ファイル全面書き換えを遮断（§7.6） / Blocks overwrite on existing files in supported environments (§7.6) | `axiarch-scripts/axiarch-protect-antifull.sh` |
-| `PostToolUse` (Claude: `Edit` / `MultiEdit` / `Write`; Codex: `apply_patch`) | ファイル編集後 / After file-editing tools | git diff の変更行数・変更ファイル数を測定し、閾値超過時に warn / block / Measures changed lines and files, then warns or blocks above thresholds | `axiarch-scripts/axiarch-diff-guard.sh` |
+| `UserPromptSubmit` (Antigravity: `PreInvocation`, `invocationNum == 0`) | 毎ターン開始時 / Every user turn start | system reminder（事実陳述 + 動的違反検出 A/B/C + **v1.6.0+ TTL 短縮版** + **v1.8.0+ Check D Task Boundary Detection**）注入 / Inject factual reminder + dynamic violations A/B/C + v1.6.0+ TTL short-circuit + **v1.8.0+ Check D task-boundary detection** | `axiarch-scripts/axiarch-boot-reminder.sh` |
+| `PreToolUse` (Claude: `Write`; Codex: `apply_patch`; Antigravity: `write_file\|write_to_file`) | 対象編集toolの直前 / Before the configured editing tool | 対応環境で既存ファイル全面書き換えを遮断（§7.6） / Blocks overwrite on existing files in supported environments (§7.6) | `axiarch-scripts/axiarch-protect-antifull.sh` |
+| `PostToolUse` (Claude: `Edit` / `MultiEdit` / `Write`; Codex: `apply_patch`; Antigravity: `PostToolUse` + `PostInvocation`) | ファイル編集後 / After file-editing tools | git diff の変更行数・変更ファイル数を測定し、閾値超過時に warn / block / Measures changed lines and files, then warns or blocks above thresholds | `axiarch-scripts/axiarch-diff-guard.sh` |
 
 差分フックは初回コミット前も計測し、失敗を未確認として通知します。blockは呼出し側への停止要求であり、適用済み編集を取り消したり、以降の全操作を遮断したりする保証ではありません。計測と互換性の詳細は [スクリプト説明](axiarch-scripts/README.md#axiarch-diff-guardsh) を参照してください。
 
@@ -428,6 +429,9 @@ The diff hook also measures unborn branches and reports failures as unassessed. 
 
 | ファイル / File | 役割 / Role | コミット / Commit |
 |:----------------|:------------|:------------------|
+| `.agents/hooks.json` | Antigravity 向け Axiarch hook設定 / Axiarch hook settings for Antigravity | ✅ **Antigravity hook共有時は必要** / **Required when sharing Antigravity hooks** |
+| `.agents/axiarch-overwrite-allow.txt` | §7.6 物理遮断の whitelist (任意) / Whitelist for §7.6 physical block (optional) | 🔷 任意 / Optional |
+| `.agents/skills/axiarch-*/` | `axiarch-prompts-install.sh --agent antigravity` の生成スキル (任意) / Generated Antigravity skills (optional) | 🔷 任意（チーム共有または `.gitignore`） / Optional (commit or gitignore) |
 | `.codex/hooks.json` | Codex 向け Axiarch hook設定 / Axiarch hook settings for Codex | ✅ **Codex hook共有時は必要** / **Required when sharing Codex hooks** |
 | `.codex/axiarch-overwrite-allow.txt` | §7.6 物理遮断の whitelist (任意) / Whitelist for §7.6 physical block (optional) | 🔷 任意 / Optional |
 | `.claude/settings.json` | チーム共有の Axiarch hook設定 / Team-shared Axiarch hook settings | ✅ **Claude Code hook共有時は必要** / **Required when sharing Claude Code hooks** |
@@ -437,15 +441,15 @@ The diff hook also measures unborn branches and reports failures as unassessed. 
 | `.claude/worktrees/`, `.claude/projects/` | Claude Code セッションデータ / Claude Code session data | ❌ gitignored |
 
 > [!CAUTION]
-> **JA**: この **4 フックの削除・無効化は「憲法改正」レベルの破壊的変更**であり、オーナーの明示的承認が必要です。特に v1.5.5 で追加された `PreToolUse` は **「Reminder だけでなく Physical Block も使う」設計**です（参考: arXiv:2503.18666 AgentSpec、arXiv:2502.15851 Control Illusion）。詳細は `axiarch-rules/{lang}/LOADING_PROTOCOL.md` の「Hook補強機構」セクションを参照。
+> **JA**: この **4 役割のフック（Antigravity は 5 イベント）の削除・無効化は「憲法改正」レベルの破壊的変更**であり、オーナーの明示的承認が必要です。特に v1.5.5 で追加された `PreToolUse` は **「Reminder だけでなく Physical Block も使う」設計**です（参考: arXiv:2503.18666 AgentSpec、arXiv:2502.15851 Control Illusion）。詳細は `axiarch-rules/{lang}/LOADING_PROTOCOL.md` の「Hook補強機構」セクションを参照。
 >
-> **EN**: **Removing or disabling any of these four hooks is a constitution-amending destructive change** requiring explicit owner approval. The `PreToolUse` hook in particular (added in v1.5.5) adds a physical-block layer in addition to reminders (references: arXiv:2503.18666 AgentSpec, arXiv:2502.15851 Control Illusion). See "Hook Reinforcement Mechanism" in `axiarch-rules/{lang}/LOADING_PROTOCOL.md`.
+> **EN**: **Removing or disabling any of these four hook roles (five events on Antigravity) is a constitution-amending destructive change** requiring explicit owner approval. The `PreToolUse` hook in particular (added in v1.5.5) adds a physical-block layer in addition to reminders (references: arXiv:2503.18666 AgentSpec, arXiv:2502.15851 Control Illusion). See "Hook Reinforcement Mechanism" in `axiarch-rules/{lang}/LOADING_PROTOCOL.md`.
 
 #### 🔍 トラブルシュート / Troubleshooting
 
-> **JA**: 「フックが動いていない気がする」場合、`bash axiarch-scripts/check-axiarch-health.sh` を実行してください。**16 段階の axiarch 標準診断**で、4 フックすべての配線確認（Check 3 = UserPromptSubmit / Check 11 = PreToolUse / Check 12 = SessionStart / Check 15 = v1.9+ integration）+ Check 6（CRYSTAL §5 count + time-axis trigger）+ Check 13（既存 sublimated file APPEND ガイド）+ **Check 14（Task Boundary Detection wiring 確認、v1.8.0+）** + **Check 16（reminder の Language First + Execution Harness + 読み取り専用 subagent/security-scan 委任境界を ja/en で保持確認、v1.13.1+）** + AI 遵守（task.md ロード履歴 / 結晶化閾値）+ Axiarch本体のリリース整合、Safe Upgrade Wizardのmanifest配線・exclude処理・source-only既定skipとinteractive明示override・対話選択肢重複排除・本体リポジトリ専用ファイル分類・`replace-if-local-unchanged` 実行時保護・型不一致review・EOF時の確認入力default N・upgrade metadata版数正規化・fallback core Blueprint検出・任意prompt証跡、Blueprint INDEXの共有Operations登録と版数、safe upgrade promptのREADME/llms/rules索引、README/llms/scripts READMEの必須/任意境界、Claude Memory正本境界、現在リリース中核ファイルのGit追跡状態を一発診断します。`.codex/hooks.json` / `.claude/settings.json` が未導入の場合、hook層は任意未導入として扱い、未導入だけでは失敗にしません。pre-commit / CI 用 `--quiet` flag 対応。`init.sh` 経由で自動配布。
+> **JA**: 「フックが動いていない気がする」場合、`bash axiarch-scripts/check-axiarch-health.sh` を実行してください。**16 段階の axiarch 標準診断**で、4 役割すべてのフック配線確認（Check 3 = UserPromptSubmit / PreInvocation、Check 11 = PreToolUse、Check 12 = SessionStart、Check 15 = v1.9+ integration）+ Check 6（CRYSTAL §5 count + time-axis trigger）+ Check 13（既存 sublimated file APPEND ガイド）+ **Check 14（Task Boundary Detection wiring 確認、v1.8.0+）** + **Check 16（reminder の Language First + Execution Harness + 読み取り専用 subagent/security-scan 委任境界を ja/en で保持確認、v1.13.1+）** + AI 遵守（task.md ロード履歴 / 結晶化閾値）+ Axiarch本体のリリース整合、Safe Upgrade Wizardのmanifest配線・exclude処理・source-only既定skipとinteractive明示override・対話選択肢重複排除・本体リポジトリ専用ファイル分類・`replace-if-local-unchanged` 実行時保護・型不一致review・EOF時の確認入力default N・upgrade metadata版数正規化・fallback core Blueprint検出・任意prompt証跡、Blueprint INDEXの共有Operations登録と版数、safe upgrade promptのREADME/llms/rules索引、README/llms/scripts READMEの必須/任意境界、Claude Memory正本境界、現在リリース中核ファイルのGit追跡状態を一発診断します。`.codex/hooks.json` / `.claude/settings.json` / `.agents/hooks.json` が未導入の場合、hook層は任意未導入として扱い、未導入だけでは失敗にしません。pre-commit / CI 用 `--quiet` flag 対応。`init.sh` 経由で自動配布。
 >
-> **EN**: When you suspect "the hook isn't firing", run `bash axiarch-scripts/check-axiarch-health.sh`. **16-stage axiarch diagnostic** verifies all four hooks (Check 3 = UserPromptSubmit / Check 11 = PreToolUse / Check 12 = SessionStart / Check 15 = v1.9+ integration) + Check 6 (CRYSTAL §5 count + time-axis trigger) + Check 13 (sublimated files APPEND guide) + **Check 14 (Task Boundary Detection wiring, v1.8.0+)** + **Check 16 (reminder retains Language First + Execution Harness + read-only subagent/security-scan delegation boundary in ja/en, v1.13.1+)** + AI adherence (task.md load logs / crystallization threshold) + Axiarch source release parity, Safe Upgrade Wizard manifest wiring and exclude handling, source-only default skip with explicit interactive override, deduplicated interactive choices, source-repository-only file classification, `replace-if-local-unchanged` runtime protection, type-conflict review logging, EOF-safe confirmation defaults, upgrade metadata version normalization, fallback core Blueprint discovery, optional prompt evidence hashing, Blueprint INDEX shared Operations registration and version metadata, safe-upgrade prompt indexing across README, llms, and rules indexes, README/llms/scripts README required/optional boundary checks, Claude Memory canonical boundary, and current release-file Git tracking. If `.codex/hooks.json` / `.claude/settings.json` is not installed, the hook layer is treated as optional and not-installed rather than a failure by itself. `--quiet` flag for pre-commit / CI usage. Distributed automatically via `init.sh`.
+> **EN**: When you suspect "the hook isn't firing", run `bash axiarch-scripts/check-axiarch-health.sh`. **16-stage axiarch diagnostic** verifies all four hook roles (Check 3 = UserPromptSubmit / PreInvocation, Check 11 = PreToolUse, Check 12 = SessionStart, Check 15 = v1.9+ integration) + Check 6 (CRYSTAL §5 count + time-axis trigger) + Check 13 (sublimated files APPEND guide) + **Check 14 (Task Boundary Detection wiring, v1.8.0+)** + **Check 16 (reminder retains Language First + Execution Harness + read-only subagent/security-scan delegation boundary in ja/en, v1.13.1+)** + AI adherence (task.md load logs / crystallization threshold) + Axiarch source release parity, Safe Upgrade Wizard manifest wiring and exclude handling, source-only default skip with explicit interactive override, deduplicated interactive choices, source-repository-only file classification, `replace-if-local-unchanged` runtime protection, type-conflict review logging, EOF-safe confirmation defaults, upgrade metadata version normalization, fallback core Blueprint discovery, optional prompt evidence hashing, Blueprint INDEX shared Operations registration and version metadata, safe-upgrade prompt indexing across README, llms, and rules indexes, README/llms/scripts README required/optional boundary checks, Claude Memory canonical boundary, and current release-file Git tracking. If `.codex/hooks.json`, `.claude/settings.json`, and `.agents/hooks.json` are not installed, the hook layer is treated as optional and not-installed rather than a failure by itself. `--quiet` flag for pre-commit / CI usage. Distributed automatically via `init.sh`.
 
 ```bash
 bash axiarch-scripts/check-axiarch-health.sh
@@ -473,11 +477,11 @@ bash /path/to/axiarch/init.sh /path/to/your/project
 # TMPDIR（未指定・空なら/tmp）内に専用領域を作成 / Use TMPDIR, defaulting to /tmp if unset or empty
 axiarch_bootstrap_dir="$(mktemp -d "${TMPDIR:-/tmp}/axiarch-bootstrap.XXXXXXXX")" &&
 curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --connect-timeout 15 --max-time 120 \
-  https://raw.githubusercontent.com/hiroyuki-miyauchi/axiarch/v1.18.0/init.sh \
+  https://raw.githubusercontent.com/hiroyuki-miyauchi/axiarch/v1.19.0/init.sh \
   -o "$axiarch_bootstrap_dir/download.part" &&
 mv "$axiarch_bootstrap_dir/download.part" "$axiarch_bootstrap_dir/init.sh"
 # 取得成功と内容・提供元を確認後に実行 / Run after checking successful download, contents and source
-test -n "$axiarch_bootstrap_dir" && AXIARCH_REF=tags/v1.18.0 bash "$axiarch_bootstrap_dir/init.sh" /path/to/your/project
+test -n "$axiarch_bootstrap_dir" && AXIARCH_REF=tags/v1.19.0 bash "$axiarch_bootstrap_dir/init.sh" /path/to/your/project
 
 # または手動でコピー / Or copy manually:
 # 必須の正本・アダプター・ルール・harnessをコピー / Copy the required canonical entry, adapter, rules, and harness
@@ -522,6 +526,8 @@ cp .claude/memory/MEMORY.md /path/to/your/project/.claude/memory/MEMORY.md
 # .agents/rules/ is Antigravity-specific. Place a pointer for auto-loading.
 mkdir -p /path/to/your/project/.agents/rules
 cp .agents/rules/prompt_pointer.md /path/to/your/project/.agents/rules/
+# hook補強を使う場合 / When using hook reinforcement:
+cp .agents/hooks.json /path/to/your/project/.agents/hooks.json
 
 # === Cursor ===
 # 未検証の拡張ポインター候補です。必要な場合のみ配置します。
@@ -545,9 +551,9 @@ cp .windsurfrules /path/to/your/project/
 ```
 
 > [!CAUTION]
-> **JA**: `.agents/rules/` は **Antigravity固有**のディレクトリです。Claude Code、Codex、Cursor、GitHub Copilotでは不要です（Claude Code は別途 `CLAUDE.md` + `.claude/settings.json` で 4 hooks 自動配線、Codex は `AGENTS.md` と `.codex/hooks.json` を使用）。各ツールには固有の設定ディレクトリがあります（上表参照）。Antigravityの場合もポインターのみ配置し、正本入口は `AXIARCH.md` に集約します。詳細なルール本体は `AXIARCH.md` から `axiarch-rules/` をロードします。
+> **JA**: `.agents/rules/` および `.agents/hooks.json` は **Antigravity固有**の設定です。Claude Code、Codex、Cursor、GitHub Copilotでは不要です（Claude Code は別途 `CLAUDE.md` + `.claude/settings.json`、Codex は `AGENTS.md` + `.codex/hooks.json` を使用）。各ツールには固有の設定ディレクトリがあります（上表参照）。Antigravityの場合も `.agents/rules/` にはポインターのみ配置し、正本入口は `AXIARCH.md` に集約します。詳細なルール本体は `AXIARCH.md` から `axiarch-rules/` をロードします。
 >
-> **EN**: `.agents/rules/` is **Antigravity-specific**. It is NOT needed for Claude Code, Codex, Cursor, or GitHub Copilot (Claude Code uses `CLAUDE.md` + `.claude/settings.json` with 4 auto-wired hooks; Codex uses `AGENTS.md` plus `.codex/hooks.json`). Each tool has its own native configuration directory (see table above). For Antigravity, only place the pointer here; the canonical entrypoint is `AXIARCH.md`, and detailed rule bodies are loaded from `axiarch-rules/` through it.
+> **EN**: `.agents/rules/` and `.agents/hooks.json` are **Antigravity-specific**. They are NOT needed for Claude Code, Codex, Cursor, or GitHub Copilot (Claude Code uses `CLAUDE.md` + `.claude/settings.json`; Codex uses `AGENTS.md` + `.codex/hooks.json`). Each tool has its own native configuration directory (see table above). For Antigravity, place only the pointer under `.agents/rules/`; the canonical entrypoint is `AXIARCH.md`, and detailed rule bodies are loaded from `axiarch-rules/` through it.
 
 ### 3. 初期化 / Initialize
 
@@ -593,6 +599,7 @@ your-project/
  │    └── memory/
  │         └── MEMORY.md          ← 任意：Memory Persistenceテンプレート / Optional Memory Persistence template
  ├── .agents/                     ← Antigravity のみ / Antigravity only
+ │    ├── hooks.json              ← Antigravity hook補強設定 / Antigravity hook-reinforcement config
  │    └── rules/
  │         └── prompt_pointer.md  ← ポインター / Pointer
  ├── axiarch-rules/               ← 必須：ルール本体 / Required: Rule Definitions
@@ -755,8 +762,8 @@ The goal extends beyond personal use: to contribute to the global adoption of AI
 
 ## 実行記録・更新結果・保証範囲 / Runtime evidence, upgrade outcomes and guarantees
 
-記録・更新結果の基盤はv1.17.0で導入しました。この節は現在のソースを説明し、v1.18.0のWindows実行条件・エージェント別保護等の修正も含みます。版ごとの差分は [CHANGELOG.md](CHANGELOG.md) を確認してください。旧導入先は自動更新されません。公開済みの更新先を選んでdry-runし、固有状態を保持して適用してください。
-The record and upgrade-outcome foundation was introduced in v1.17.0. This section describes the current source, including v1.18.0 Windows execution requirements and agent-specific protection fixes. Consult the changelog for version-specific changes. Older adopters are not updated automatically; select a published target, review a dry-run and preserve project-specific state when applying changes.
+記録・更新結果の基盤はv1.17.0で導入しました。この節は現在のソースを説明し、v1.18.0のWindows実行条件・エージェント別保護等の修正およびv1.19.0のGoogle Antigravityネイティブフック対応も含みます。版ごとの差分は [CHANGELOG.md](CHANGELOG.md) を確認してください。旧導入先は自動更新されません。公開済みの更新先を選んでdry-runし、固有状態を保持して適用してください。
+The record and upgrade-outcome foundation was introduced in v1.17.0. This section describes the current source, including v1.18.0 Windows execution requirements and agent-specific protection fixes and v1.19.0 native Google Antigravity hook support. Consult the changelog for version-specific changes. Older adopters are not updated automatically; select a published target, review a dry-run and preserve project-specific state when applying changes.
 
 ゴール・現在値の内容は `axiarch-rules/{lang}/universal/core/300_goal_and_current_state.md`、保存と検査の手順は [日本語の実行契約](axiarch-harness/ja/TASK_STATE_PROTOCOL.md) を正本とします。自律距離D1–D5、成熟度M1–M5、ハーネスH0–H4（旧L0–L4）は別の軸で、数値の自動対応はありません。H0の読み取りに記録作成や完了検査を強制せず、H2以上で準備・完了を分けて検査します。
 
@@ -766,7 +773,8 @@ Goal/current-state content is governed by `axiarch-rules/{lang}/universal/core/3
 |:--|:--|
 | PreToolUse `Write` | 対応runtimeがhookを発火・尊重する場合、既存pathへのWriteを拒否。新規作成は許可。設定済みallowlistは例外 / Reject existing-path Write on runtimes that invoke and honor the hook; new paths and configured allowlists are allowed |
 | PreToolUse `apply_patch`（Codex） | v1.18.0でAdd File・Move toの既存宛先検査を追加。対応イベントを製品が発火・尊重する場合に限定。通常のUpdate差分は許可し、未知の形式は未確認として拒否 / v1.18.0 adds checks for existing Add File and Move to destinations when the product invokes and honors the event; focused Update hunks remain allowed and unknown syntax is rejected as unassessed |
-| Shell・Edit・外部API / Shell, Edit, external APIs | 上記のWrite／apply_patch検査の対象外。これらの操作全体を遮断しない / Outside the Write/apply_patch checks above; not comprehensively blocked |
+| PreToolUse `write_file` / `write_to_file`（Antigravity） | v1.19.0で `.agents/hooks.json` による既存ファイル全面上書きの終了0・`decision: "deny"` 遮断と `.agents/axiarch-overwrite-allow.txt` を追加（`Append: true` 追記や symlink でない `artifactDirectoryPath` 配下は許可） / v1.19.0 adds exit-0 `decision: "deny"` overwrite blocking and `.agents/axiarch-overwrite-allow.txt` via `.agents/hooks.json` (`Append: true` and non-symlink `artifactDirectoryPath` writes remain allowed) |
+| Shell・Edit・外部API / Shell, Edit, external APIs | 上記のWrite／apply_patch／write_file／write_to_file検査の対象外。これらの操作全体を遮断しない / Outside the Write/apply_patch/write_file/write_to_file checks above; not comprehensively blocked |
 | SessionStart・補足 / SessionStart and reminder | 記録先・規則への誘導、キーワードによる見直し候補。遵守・理解はAIに依存 / Evidence/rule routing and heuristic review hints; understanding and compliance depend on the agent |
 | PostToolUse差分検出 / Diff guard | 編集後の閾値検出。既に行われた編集の取消しを保証しない / Post-edit threshold signal, not guaranteed rollback |
 | health・完了検査 / Health and completion | 構造・記録・ハッシュ・時刻の整合。意味理解・証拠の十分性・全操作の安全性は保証しない / Structural and recorded consistency, hashes and timestamps; no proof of understanding, evidence sufficiency or all-operation safety |
@@ -791,9 +799,9 @@ On Windows, use Linux Python, Bash and a project inside WSL 2. Native Windows Py
 
 Remote retrieval also requires curl and tar. HTTP failures, deadlines, invalid archives and ambiguous JSON stop before application. Use a reviewed local source in wget-only environments. See [download and input validation](axiarch-scripts/README.md#取得入力検査の境界--download-and-input-validation-boundary) for size/time limits and the authenticity boundary.
 
-hook診断は導入済みの両設定について、イベント・対象操作・同期の呼出し先を突合します。独自wrapper等は勝手に実行・置換せず未確認として非0終了になります。対応形式と実動作を保証しない範囲は [hook宣言の検査](axiarch-scripts/README.md#hook宣言の静的検査--static-hook-declaration-checks) を参照してください。
+hook診断は導入済みの3製品設定（`.claude/settings.json` / `.codex/hooks.json` / `.agents/hooks.json`）について、イベント・対象操作・同期の呼出し先を突合します。独自wrapper等は勝手に実行・置換せず未確認として非0終了になります。対応形式と実動作を保証しない範囲は [hook宣言の検査](axiarch-scripts/README.md#hook宣言の静的検査--static-hook-declaration-checks) を参照してください。
 
-Hook diagnostics correlate events, matched operations and synchronous invocations in both installed configurations. Custom wrappers are neither executed nor replaced; unassessed declarations produce a nonzero result. See [static hook checks](axiarch-scripts/README.md#hook宣言の静的検査--static-hook-declaration-checks) for supported forms and runtime limits.
+Hook diagnostics correlate events, matched operations and synchronous invocations across installed hook configurations (`.claude/settings.json`, `.codex/hooks.json`, and `.agents/hooks.json`). Custom wrappers are neither executed nor replaced; unassessed declarations produce a nonzero result. See [static hook checks](axiarch-scripts/README.md#hook宣言の静的検査--static-hook-declaration-checks) for supported forms and runtime limits.
 
 既存のルート3文書、過去の退避記録、プロジェクト仕様・教訓・独自ファイルは保持します。`--mode new --task ID --session ID --import-legacy` で旧記録をコピーし、以降は表示されたセッション固有の文書を編集します。同じセッションの再開は `--mode resume`。共有JSONは `publish --expected-revision` で更新し、競合時は再読込して突合します。`AXIARCH_PROCESS_DOC_MODE=current|append` はどちらも旧記録を保持します。
 
