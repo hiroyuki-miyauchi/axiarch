@@ -144,6 +144,9 @@
     # Place prompt_pointer.md as a pointer (copy from this repo's .agents/rules/)
     # NOTE: AXIARCH.md is the canonical entrypoint. Only pointers go in .agents/rules/.
     cp .agents/rules/prompt_pointer.md /path/to/your/project/.agents/rules/prompt_pointer.md
+
+    # Copy .agents/hooks.json when using hook reinforcement (requires axiarch-scripts/)
+    cp .agents/hooks.json /path/to/your/project/.agents/hooks.json
     ```
 
     > [!CAUTION]
@@ -169,6 +172,7 @@ your-project/
  ├── AXIARCH.md                   ← Canonical entrypoint
  ├── AGENTS.md                    ← Adapter for AGENTS.md readers
  ├── .agents/
+ │    ├── hooks.json              ← Optional Antigravity hook-reinforcement config
  │    └── rules/
  │         └── prompt_pointer.md  ← Pointer to AXIARCH.md
  ├── axiarch-rules/           ← Rule Definitions

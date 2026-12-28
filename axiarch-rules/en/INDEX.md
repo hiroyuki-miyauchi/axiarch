@@ -19,6 +19,7 @@ your-project/
  ├── CLAUDE.md                 ← Thin adapter for Claude Code
  ├── axiarch-manifest.json      ← Optional: safe-upgrade ownership manifest
  ├── .agents/
+ │    ├── hooks.json              ← Optional Antigravity hook-reinforcement config
  │    └── rules/
  │         └── prompt_pointer.md  ← Thin pointer to AXIARCH.md
  ├── axiarch-rules/
@@ -48,11 +49,11 @@ your-project/
  ├── axiarch-scripts/                  ← Recommended: diagnostic & hook externalized scripts
  │    ├── README.md                    ← Index & usage guide
  │    ├── check-axiarch-health.sh      ← Axiarch full-protocol health diagnostic (16-stage, --quiet support, v1.9+ diff guard plus v1.11.0 current-task document rotation, native task-state sync, v1.10.0+ source release parity with exact ROADMAP Current Stable, canonical AI-facing headers, the CHANGELOG compare ref, immutable Actions SHAs, and completed ja/en release entries, Safe Upgrade manifest/exclude checks, source-only default skip / explicit interactive override, deduplicated interactive choices, source-repository-only file classification, replace-if-local-unchanged protection, type-conflict review logging, upgrade metadata version normalization, fallback core Blueprint discovery, optional prompt evidence hashing, Blueprint INDEX version metadata, prompt indexing, README/llms/scripts README boundary checks, Claude Memory canonical-boundary checks, and Check 16 reminder-boundary checks)
- │    ├── axiarch-boot-reminder.sh     ← UserPromptSubmit hook externalized (dynamic violations A/B/C + two-stage TTL v1.6.0+ + Check D Task Boundary Detection v1.8.0+ + native task-state reminder v1.11.0+)
+ │    ├── axiarch-boot-reminder.sh     ← UserPromptSubmit / PreInvocation hook externalized (dynamic violations A/B/C + two-stage TTL v1.6.0+ + Check D Task Boundary Detection v1.8.0+ + native task-state reminder v1.11.0+)
  │    ├── axiarch-protect-antifull.sh  ← PreToolUse hook externalized script (§6 physical block, v1.5.5+)
  │    ├── axiarch-init-task-md.sh      ← SessionStart hook externalized script (current-task docs auto-bootstrap, v1.5.5+ / v1.11.0+)
  │    ├── axiarch-task-state.sh        ← session-specific helper for task.md / implementation_plan.md / walkthrough.md (v1.11.0)
- │    ├── axiarch-diff-guard.sh        ← PostToolUse hook externalized script (diff guard, v1.9.0)
+ │    ├── axiarch-diff-guard.sh        ← PostToolUse / PostInvocation hook externalized script (diff guard, v1.9.0 / v1.19.0)
  │    ├── axiarch-upgrade.sh           ← Safe Upgrade Wizard (interactive group-based upgrades)
  │    └── check-git-config-clean.sh    ← worktree metadata and branch-config integrity
  └── src/                       ← Your project code

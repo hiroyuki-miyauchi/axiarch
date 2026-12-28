@@ -144,7 +144,7 @@ class SetupTests(unittest.TestCase):
         for rel in ('init.sh', 'AXIARCH.md', 'AGENTS.md', 'CLAUDE.md', 'axiarch-manifest.json',
                     'axiarch-rules', 'axiarch-harness', 'axiarch-scripts', 'axiarch-prompts',
                     '.codex/hooks.json', '.claude/settings.json', '.claude/memory/MEMORY.md',
-                    '.agents/rules/prompt_pointer.md', '.cursor/rules/axiarch.mdc',
+                    '.agents/rules/prompt_pointer.md', '.agents/hooks.json', '.cursor/rules/axiarch.mdc',
                     '.github/copilot-instructions.md', '.windsurfrules'):
             dest = self.source / rel; dest.parent.mkdir(parents=True, exist_ok=True)
             if (ROOT / rel).is_dir():
@@ -209,7 +209,7 @@ class SetupTests(unittest.TestCase):
 
     def test_install_eof_at_every_choice_and_invalid_option_do_not_apply(self):
         before = self.tree_bytes()
-        for answers in ('', '1\n', '1\n1\n', '1\n1\n2\n', '1\n1\n2\ny\n', '1\n1\n2\ny\ny\n'):
+        for answers in ('', '1\n', '1\n1\n', '1\n1\n2\n', '1\n1\n2\ny\n', '1\n1\n2\ny\ny\n', '1\n1\n3\ny\n', '1\n1\n3\ny\ny\n'):
             with self.subTest(answers=answers):
                 result = self.run_cmd(['bash', ROOT / 'init.sh', self.target], text=answers, expected=None)
                 self.assertNotEqual(result.returncode, 0)

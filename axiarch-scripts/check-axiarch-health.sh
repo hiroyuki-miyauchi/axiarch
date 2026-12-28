@@ -80,6 +80,20 @@ done
 case "${STATE_PHASE}" in structure|readiness|completion) ;; *) echo 'Invalid health phase' >&2; exit 2 ;; esac
 set -- "${ARGS[@]+"${ARGS[@]}"}"
 
+if command -v python3 >/dev/null 2>&1; then
+  python3 - <<'AXIARCH_HEALTH_PLATFORM_PY'
+import os, sys
+if os.name != 'posix':
+    print('AXIARCH_PLATFORM_UNSUPPORTED: Use Linux Python inside WSL 2; native Windows Python/Git Bash is unsupported. / WindowsではWSL 2内で実行してください。', file=sys.stderr)
+    sys.exit(2)
+try:
+    import fcntl
+except ImportError:
+    print('AXIARCH_PLATFORM_UNSUPPORTED: POSIX Python with fcntl required. / POSIX対応のPythonが必要です。', file=sys.stderr)
+    sys.exit(2)
+AXIARCH_HEALTH_PLATFORM_PY
+fi
+
 if "${QUIET_MODE}"; then
   print_pass()    { :; }
   print_fail()    { printf '%b%s%b\n' "${RED}❌ " "$1" "${RESET}" >&2; }
@@ -108,20 +122,26 @@ fi
 # =============================================================================
 # Check 1: Hook configuration detection
 # =============================================================================
-print_section "Check 1: Hook config (.claude/settings.json or .codex/hooks.json)"
+print_section "Check 1: Hook config (.claude/settings.json, .codex/hooks.json, or .agents/hooks.json)"
 
 HOOK_FILE_PATH=""
-if [[ -f "${PROJECT_DIR}/.claude/settings.json" ]]; then
-  HOOK_FILE_PATH="${PROJECT_DIR}/.claude/settings.json"
-elif [[ -f "${PROJECT_DIR}/.codex/hooks.json" ]]; then
-  HOOK_FILE_PATH="${PROJECT_DIR}/.codex/hooks.json"
-fi
+HOOK_FILE_PATHS=()
+for hook_candidate in "${PROJECT_DIR}/.claude/settings.json" "${PROJECT_DIR}/.codex/hooks.json" "${PROJECT_DIR}/.agents/hooks.json"; do
+  if [[ -f "${hook_candidate}" ]]; then
+    HOOK_FILE_PATHS+=("${hook_candidate}")
+    if [[ -z "${HOOK_FILE_PATH}" ]]; then
+      HOOK_FILE_PATH="${hook_candidate}"
+    fi
+  fi
+done
 
-if [[ -n "${HOOK_FILE_PATH}" ]]; then
-  print_pass "File exists: ${HOOK_FILE_PATH}"
+if [[ ${#HOOK_FILE_PATHS[@]} -gt 0 ]]; then
+  for found_hook in "${HOOK_FILE_PATHS[@]}"; do
+    print_pass "File exists: ${found_hook}"
+  done
 else
-  print_warn "No Claude/Codex hook configuration found — optional hook layer is not enabled"
-  print_info "Hook wiring is strict only for projects that installed .claude/settings.json or .codex/hooks.json"
+  print_warn "No Claude/Codex/Antigravity hook configuration found — optional hook layer is not enabled"
+  print_info "Hook wiring is strict only for projects that installed .claude/settings.json, .codex/hooks.json, or .agents/hooks.json"
   print_info "(Continuing with remaining checks for full-protocol coverage)"
   HOOK_FILE_OK=false
 fi
@@ -131,7 +151,7 @@ fi
 # =============================================================================
 print_section "Check 2: JSON syntax"
 CONFIG_PATHS=()
-for config_path in .claude/settings.json .codex/hooks.json axiarch-manifest.json; do
+for config_path in .claude/settings.json .codex/hooks.json .agents/hooks.json axiarch-manifest.json; do
   if [[ -e "${PROJECT_DIR}/${config_path}" || -L "${PROJECT_DIR}/${config_path}" ]]; then
     if [[ ! -f "${PROJECT_DIR}/${config_path}" || -L "${PROJECT_DIR}/${config_path}" ]]; then
       print_fail "Configuration must be a regular file: ${config_path}; remaining checks not run"
@@ -178,9 +198,14 @@ if ! "${HOOK_FILE_OK}"; then
   print_warn "Skipped — optional hook layer is not installed (see Check 1)"
 elif [[ -n "${CODEX_THREAD_ID:-}" || -n "${CODEX_CI:-}" || "${__CFBundleIdentifier:-}" == "com.openai.codex" ]]; then
   print_pass "Codex runtime detected — Claude Code hook firing history is not applicable"
+elif [[ -n "${ANTIGRAVITY_AGENT:-}" || -n "${ANTIGRAVITY_CONVERSATION_ID:-}" ]]; then
+  print_pass "Antigravity runtime detected — Claude Code hook firing history is not applicable"
 elif [[ "${HOOK_FILE_PATH}" == */.codex/hooks.json ]]; then
   print_warn "Codex hook config detected — Claude Code session log firing history is not applicable"
   print_info "Codex hook validation is limited to structural checks in this diagnostic"
+elif [[ "${HOOK_FILE_PATH}" == */.agents/hooks.json ]]; then
+  print_warn "Antigravity hook config detected — Claude Code session log firing history is not applicable"
+  print_info "Antigravity hook validation is limited to structural checks in this diagnostic"
 elif [[ -d "${SESSION_DIR}" ]]; then
   LATEST_JSONL=""
   while IFS= read -r -d '' session_candidate; do
@@ -429,6 +454,7 @@ if "${HOOK_FILE_OK}"; then
     && grep -q "axiarch-task-state.sh" "${INIT_SCRIPT}" 2>/dev/null \
     && grep -q "update_plan" "${INIT_SCRIPT}" 2>/dev/null \
     && grep -q "TaskCreate" "${INIT_SCRIPT}" 2>/dev/null \
+    && grep -q "update_steps" "${INIT_SCRIPT}" 2>/dev/null \
     && grep -q "AXIARCH_PROCESS_DOC_LANG" "${TASK_STATE_SCRIPT}" 2>/dev/null \
     && grep -q "write_task_md_ja" "${TASK_STATE_SCRIPT}" 2>/dev/null \
     && grep -q "write_task_md_en" "${TASK_STATE_SCRIPT}" 2>/dev/null \
@@ -439,7 +465,7 @@ if "${HOOK_FILE_OK}"; then
     print_pass "SessionStart task-state lifecycle wired (task.md / implementation_plan.md / walkthrough.md current-task refresh with Project Native Language templates)"
   else
     print_warn "SessionStart task-state lifecycle may be incomplete"
-    print_info "Expected axiarch-init-task-md.sh to call axiarch-task-state.sh, mention Codex update_plan plus Claude Code TaskCreate, and provide Project Native Language template selection"
+    print_info "Expected axiarch-init-task-md.sh to call axiarch-task-state.sh, mention Codex update_plan, Claude Code TaskCreate, plus Google Antigravity update_steps, and provide Project Native Language template selection"
     EXIT_CODE=1
   fi
 fi
@@ -1977,6 +2003,13 @@ EOF
       "axiarch-rules/en/universal/engineering/530_azure_cloud.md"
       "axiarch-scripts/axiarch-upgrade.sh"
       "axiarch-scripts/axiarch-task-state.sh"
+      "axiarch-scripts/axiarch_state.py"
+      "axiarch-scripts/axiarch_setup.py"
+      "axiarch-scripts/axiarch_upgrade.py"
+      "axiarch-scripts/axiarch_inspect.py"
+      "axiarch-scripts/axiarch_hook.py"
+      "axiarch-scripts/axiarch_diff.py"
+      "axiarch-scripts/axiarch_scope.py"
       "axiarch-prompts/ja/develop/safe_upgrade_execute.md"
       "axiarch-prompts/en/develop/safe_upgrade_execute.md"
       "axiarch-rules/ja/blueprint/operations/010_release_upgrade_operations.md"
@@ -2504,7 +2537,7 @@ if [[ "${EXIT_CODE}" -eq 0 ]]; then
   print_info "If warnings appeared above, review them before treating the project state as fully clean"
   print_info "Checked: selected files, hook configuration, recorded references, and requested evidence phase. Not every operation or protocol clause is verified."
   print_info "Manual review needed: AXIARCH §7.1, §7.3, §7.5, §7.9 (see Out of Scope above)"
-  print_info "PreToolUse checks configured Write/apply_patch boundaries only; actual hook invocation, trust and agent compliance depend on the runtime."
+  print_info "PreToolUse checks configured Write/apply_patch/write_file/write_to_file boundaries only; actual hook invocation, trust and agent compliance depend on the runtime."
 else
   print_warn "Some checks failed/warned — see above for which protocol needs attention"
   print_info "Common misconception: \`permissions.allow Bash(echo *)\` is NOT required"

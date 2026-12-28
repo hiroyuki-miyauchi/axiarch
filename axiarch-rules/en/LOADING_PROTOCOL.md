@@ -20,16 +20,16 @@ At conversation start or context reset, follow these principles before changes. 
 
 ## 🛡️ HOOK REINFORCEMENT MECHANISM 🛡️
 
-**Projects adopting Claude Code or Codex hook configurations ship with four hooks in `.claude/settings.json` or `.codex/hooks.json`**:
+**Projects adopting Claude Code, Codex, or Google Antigravity hook configurations ship with hooks in `.claude/settings.json`, `.codex/hooks.json`, or `.agents/hooks.json`**:
 
 | Hook | Fires when | Role | Externalised script |
 |:--|:--|:--|:--|
-| `SessionStart` | Conversation begins | Auto-bootstraps `task.md` / `implementation_plan.md` / `walkthrough.md` as current-task files and injects an `AXIARCH.md` reminder. `axiarch-task-state.sh` resolves isolated documents by session ID and preserves existing root documents | `axiarch-scripts/axiarch-init-task-md.sh` + `axiarch-scripts/axiarch-task-state.sh` |
-| `UserPromptSubmit` | Every user prompt submission | Injects a system reminder (static reminder + heuristic review hints) that keeps `AXIARCH.md` / BOOT SEQUENCE in scope | `axiarch-scripts/axiarch-boot-reminder.sh` |
-| `PreToolUse` (Claude: `Write`; Codex: `apply_patch`) | Before the configured editing tool | Blocks full-overwrite of existing files in supported environments (§7.6 ANTI-FULL-OVERWRITE). Whitelist via `.claude/axiarch-overwrite-allow.txt` or `.codex/axiarch-overwrite-allow.txt` | `axiarch-scripts/axiarch-protect-antifull.sh` |
-| `PostToolUse` (Claude: `Edit` / `MultiEdit` / `Write`; Codex: `apply_patch`) | After file-editing tools | Measures git diff changed lines and files, then warns or blocks above thresholds | `axiarch-scripts/axiarch-diff-guard.sh` |
+| `SessionStart` | Conversation begins | Auto-bootstraps `task.md` / `implementation_plan.md` / `walkthrough.md` as current-task files and injects an `AXIARCH.md` reminder. `axiarch-task-state.sh` resolves isolated documents by session ID (`conversationId` in Antigravity) and preserves existing root documents | `axiarch-scripts/axiarch-init-task-md.sh` + `axiarch-scripts/axiarch-task-state.sh` |
+| `UserPromptSubmit` (Antigravity: `PreInvocation`) | Every user prompt submission (Antigravity gates on `invocationNum == 0` at turn start) | Injects a system reminder (static reminder + heuristic review hints) that keeps `AXIARCH.md` / BOOT SEQUENCE in scope | `axiarch-scripts/axiarch-boot-reminder.sh` |
+| `PreToolUse` (Claude: `Write`; Codex: `apply_patch`; Antigravity: `write_file\|write_to_file`) | Before the configured editing tool | Blocks full-overwrite of existing files in supported environments (§7.6 ANTI-FULL-OVERWRITE). Whitelist via `.claude/axiarch-overwrite-allow.txt`, `.codex/axiarch-overwrite-allow.txt`, or `.agents/axiarch-overwrite-allow.txt` | `axiarch-scripts/axiarch-protect-antifull.sh` |
+| `PostToolUse` (Claude: `Edit` / `MultiEdit` / `Write`; Codex: `apply_patch`; Antigravity: `PostToolUse` + `PostInvocation`) | After file-editing tools (Antigravity measures in `PostToolUse` without replacing tool output, then injects via `PostInvocation`) | Measures git diff changed lines and files, then warns or blocks above thresholds | `axiarch-scripts/axiarch-diff-guard.sh` |
 
-**Removing or disabling any of these four hooks is a constitution-amending destructive change** requiring explicit owner approval. The `PreToolUse` hook in particular adds a physical-block layer in addition to reminders (references: arXiv:2503.18666 AgentSpec and arXiv:2502.15851 Control Illusion). It reduces the risk of §7.6 violations that reminder-only enforcement may miss.
+**Removing or disabling any of these four hook roles (five events on Antigravity) is a constitution-amending destructive change** requiring explicit owner approval. The `PreToolUse` hook in particular adds a physical-block layer in addition to reminders (references: arXiv:2503.18666 AgentSpec and arXiv:2502.15851 Control Illusion). It reduces the risk of §7.6 violations that reminder-only enforcement may miss.
 
 When the hooks are not present, the AI MUST self-enforce the BOOT SEQUENCE 3 principles autonomously.
 
@@ -37,27 +37,28 @@ The diff hook uses `axiarch-scripts/axiarch_diff.py`, includes unborn branches a
 
 > Only Google Antigravity has been validated in practical use, within the observed environments and tasks. OpenAI Codex, Claude Code and other agents are unverified; supplied adapters are compatibility candidates with no operation guarantee.
 
-Codex checks existing add/move destinations; Claude checks existing Write targets. Ordinary diff edits remain allowed. See `axiarch-scripts/AGENT_COMPATIBILITY.md` for trust setup, worktrees, language and verification boundaries.
+Codex checks existing add/move destinations; Claude checks existing Write targets; Antigravity checks existing `write_file` / `write_to_file` targets (permitting `Append: true` and non-symlink `artifactDirectoryPath` writes, blocking with exit 0 + `decision: "deny"`). Ordinary diff edits remain allowed. See `axiarch-scripts/AGENT_COMPATIBILITY.md` for trust setup, worktrees, language and verification boundaries.
 
 ### 🧭 Native Task & Plan State Sync (v1.11.0+)
 
-`task.md` / `implementation_plan.md` / `walkthrough.md` are current-task Markdown evidence. They do not automatically update Codex or Claude Code native task/plan panels. Axiarch treats these as two separate layers.
+`task.md` / `implementation_plan.md` / `walkthrough.md` are current-task Markdown evidence. They do not automatically update Codex, Claude Code, or Google Antigravity native task/plan panels. Axiarch treats these as two separate layers.
 
 | Layer | Responsibility |
 |:--|:--|
 | Markdown evidence | Persist load history, plan, and walkthrough. `axiarch-task-state.sh` creates session-specific templates in the `Project Native Language` and preserves them on same-session resume |
-| Native state | Agent UI task/plan state. Codex uses `update_plan`; Claude Code uses `TaskCreate` / `TaskUpdate` / `TaskList` / `TaskGet` and updates progress during the task |
+| Native state | Agent UI task/plan state. Codex uses `update_plan`; Claude Code uses `TaskCreate` / `TaskUpdate` / `TaskList` / `TaskGet`; Google Antigravity uses `update_steps` / `update_focus` and updates progress during the task |
 
 Operational principles:
 
 1. In Codex, when available, call `update_plan` when multi-step work begins, and keep exactly one `in_progress` step while work is active.
 2. In Claude Code, prefer Task tools when available: `TaskCreate` / `TaskUpdate` / `TaskList` / `TaskGet`. Use `TodoWrite` only as a fallback for older SDK or non-interactive runtimes without Task tools.
-3. Do not claim that native UI state has been updated merely because Markdown files were written. Native UI update is complete only when the relevant native tool has been called.
-4. Both `AXIARCH_PROCESS_DOC_MODE=current|append` preserve existing records; task/session IDs select new work and resume. Do not append unrelated tasks to the three session documents. Template language defaults to detection from `AXIARCH.md` `Project Native Language`, with `AGENTS.md` as a legacy fallback; set `AXIARCH_PROCESS_DOC_LANG=ja|en` only when an adopter needs an explicit override.
+3. In Google Antigravity, when available, call `update_steps` for live checklist progress (`pending` / `in_progress` / `done`, etc.) and `update_focus` for the current phase.
+4. Do not claim that native UI state has been updated merely because Markdown files were written. Native UI update is complete only when the relevant native tool has been called.
+5. Both `AXIARCH_PROCESS_DOC_MODE=current|append` preserve existing records; task/session IDs select new work and resume. Do not append unrelated tasks to the three session documents. Template language defaults to detection from `AXIARCH.md` `Project Native Language`, with `AGENTS.md` as a legacy fallback; set `AXIARCH_PROCESS_DOC_LANG=ja|en` only when an adopter needs an explicit override.
 
 ### 🔍 Hook Diagnostic
 
-When you suspect "the hook is not working", run **`bash axiarch-scripts/check-axiarch-health.sh`** for one-shot diagnosis. The 16-stage diagnostic includes wiring verification for all four hooks (Check 3 = UserPromptSubmit / Check 11 = PreToolUse / Check 12 = SessionStart / Check 15 = v1.9+ integration) and, in the Axiarch source repository, v1.10.0+ release metadata parity with exact ROADMAP Current Stable, canonical AI-facing headers, the CHANGELOG compare ref, immutable GitHub Actions SHAs, and completed ja/en release entries, Safe Upgrade Wizard manifest wiring, exclude handling, source-only default skip with explicit interactive override, deduplicated interactive choices, source-repository-only file classification, `replace-if-local-unchanged` runtime protection, type-conflict review logging, upgrade metadata version normalization, fallback core Blueprint discovery, optional prompt evidence hashing, Blueprint INDEX shared Operations registration and version metadata, safe-upgrade prompt indexing across README, llms, and rules indexes, the `axiarch-scripts/` required/optional boundary in README, llms, and scripts README, the Claude Memory canonical boundary, and Check 16 Language First / Execution Harness / read-only delegation boundaries. It is distributed automatically by `init.sh`. See the `README.md` "Hook Reinforcement Mechanism" section for details.
+When you suspect "the hook is not working", run **`bash axiarch-scripts/check-axiarch-health.sh`** for one-shot diagnosis. The 16-stage diagnostic includes wiring verification for all four hook roles (Check 3 = UserPromptSubmit / PreInvocation, Check 11 = PreToolUse, Check 12 = SessionStart, Check 15 = v1.9+ integration) and, in the Axiarch source repository, v1.10.0+ release metadata parity with exact ROADMAP Current Stable, canonical AI-facing headers, the CHANGELOG compare ref, immutable GitHub Actions SHAs, and completed ja/en release entries, Safe Upgrade Wizard manifest wiring, exclude handling, source-only default skip with explicit interactive override, deduplicated interactive choices, source-repository-only file classification, `replace-if-local-unchanged` runtime protection, type-conflict review logging, upgrade metadata version normalization, fallback core Blueprint discovery, optional prompt evidence hashing, Blueprint INDEX shared Operations registration and version metadata, safe-upgrade prompt indexing across README, llms, and rules indexes, the `axiarch-scripts/` required/optional boundary in README, llms, and scripts README, the Claude Memory canonical boundary, and Check 16 Language First / Execution Harness / read-only delegation boundaries. It is distributed automatically by `init.sh`. See the `README.md` "Hook Reinforcement Mechanism" section for details.
 
 ---
 
@@ -183,14 +184,14 @@ Load completeness concerns applicable sections, not every file in the library.
 > **Check D — Background and current comparison procedure**:
 > Introduced in v1.8.0, topic detection helps review scope changes within a session. The current `axiarch-scripts/axiarch-boot-reminder.sh` delegates the following processing to `axiarch-scripts/axiarch_scope.py`:
 >
-> 1. Reads the current user prompt (JSON payload) from the UserPromptSubmit hook's stdin
+> 1. Reads the current user prompt (JSON payload) from the UserPromptSubmit hook's stdin (or `PreInvocation` with `invocationNum == 0` and `lastUserInput` in Antigravity)
 > 2. Maps known Japanese/English aliases and fullwidth notation to shared topic labels
 > 3. Applies the same comparison to the three documents (`task.md` / `implementation_plan.md` / `walkthrough.md`) under the resolved `.axiarch/sessions/{session_id}/`. Missing or unreadable documents are not silently ignored to report successful inspection. An uncreated H0 session does not require document generation
 > 4. Reports potential new topics as `[LOAD REVIEW]` and failed inspection as `[SCOPE REVIEW UNASSESSED]`, bypassing TTL shortening. Failure to resolve an existing session is separately reported as `TASK STATE WARNING`
 >
 > `AXIARCH_TASK_BOUNDARY_DETECT=0` disables only optional topic detection; it does not hide existing-session resolution failures. Optional `AXIARCH_TASK_DOMAIN_KEYWORDS` replaces the built-in bilingual aliases with a POSIX regular expression, using the legacy grep comparison for that override. See [axiarch-scripts/README.md](../../axiarch-scripts/README.md#axiarch-boot-remindersh) for settings, diagnostics, handling of sensitive values and updates.
 >
-> The three documents provide comparison hints, not complete context understanding or proof of actual reading. Unlisted paraphrases, negation and meaning remain unassessed, so the agent decides additional reading from the actual request. This hook helper belongs to the distributed Codex/Claude configurations; it does not automatically inject the same diagnostics into Antigravity.
+> The three documents provide comparison hints, not complete context understanding or proof of actual reading. Unlisted paraphrases, negation and meaning remain unassessed, so the agent decides additional reading from the actual request. This hook helper applies to the distributed Codex, Claude Code, and Google Antigravity (when `.agents/hooks.json` is installed) configurations; it is not automatically injected when hooks are not installed.
 
 ---
 

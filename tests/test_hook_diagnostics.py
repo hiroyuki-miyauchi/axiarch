@@ -98,7 +98,9 @@ class HookDiagnosticTests(unittest.TestCase):
 
     def test_absent_optional_hook_layer_passes(self):
         self.fixture()
-        (self.target / '.claude/settings.json').unlink(); self.config.unlink()
+        (self.target / '.claude/settings.json').unlink()
+        (self.target / '.agents/hooks.json').unlink()
+        self.config.unlink()
         self.health(expected=0)
 
     def test_malformed_required_event_shape_reports_failure(self):

@@ -3,7 +3,7 @@
 > 版数とタグ参照はこのソースの公開対象版を示します。未マージのリリース準備ブランチでは未公開の場合があります。導入前に [公開済みRelease](https://github.com/hiroyuki-miyauchi/axiarch/releases/latest) を確認してください。
 > Version metadata and tag references identify this source's intended release. They may be unpublished on an unmerged release-preparation branch; check the published Release before installation.
 
-> Current Release: 1.18.0 | Latest Stable: 1.18.0
+> Current Release: 1.19.0 | Latest Stable: 1.19.0
 
 > Constitution-Driven AI Agent Governance Framework
 
@@ -56,7 +56,7 @@ Read-only subagent delegation is not a Human Approval Gate action by itself. Whe
 - **Read-Only Delegation Boundary**: Read-only subagent/security-scan fanout requested by the user is not blocked solely for separate subagent permission; stop only before state-changing, production, sensitive, cost, install/auth, or other approval-required actions
 - **Existing Behavior Protection**: Preserve working behavior and unrelated user changes; prefer narrow diff-based edits over broad rewrites
 - **Current Task State**: `task.md` / `implementation_plan.md` / `walkthrough.md` are current-task Markdown evidence. `axiarch-task-state.sh` preserves root documents, creates session-specific templates in the Project Native Language, and checks shared task records through explicit readiness/completion phases.
-- **Native Task State Sync**: Codex uses `update_plan`; Claude Code uses `TaskCreate` / `TaskUpdate` / `TaskList` / `TaskGet`, with `TodoWrite` only as an older-runtime fallback.
+- **Native Task State Sync**: Codex uses `update_plan`; Claude Code uses `TaskCreate` / `TaskUpdate` / `TaskList` / `TaskGet`, with `TodoWrite` only as an older-runtime fallback; Google Antigravity uses `update_steps` / `update_focus`.
 
 ## Quick Start
 
@@ -72,11 +72,11 @@ bash /path/to/axiarch/init.sh /path/to/your/project
 # Use an explicit template under TMPDIR, defaulting to /tmp if unset or empty
 axiarch_bootstrap_dir="$(mktemp -d "${TMPDIR:-/tmp}/axiarch-bootstrap.XXXXXXXX")" &&
 curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --connect-timeout 15 --max-time 120 \
-  https://raw.githubusercontent.com/hiroyuki-miyauchi/axiarch/v1.18.0/init.sh \
+  https://raw.githubusercontent.com/hiroyuki-miyauchi/axiarch/v1.19.0/init.sh \
   -o "$axiarch_bootstrap_dir/download.part" &&
 mv "$axiarch_bootstrap_dir/download.part" "$axiarch_bootstrap_dir/init.sh"
 # 取得成功と内容・提供元を確認後に実行 / Run after checking successful download, contents and source
-test -n "$axiarch_bootstrap_dir" && AXIARCH_REF=tags/v1.18.0 bash "$axiarch_bootstrap_dir/init.sh" /path/to/your/project
+test -n "$axiarch_bootstrap_dir" && AXIARCH_REF=tags/v1.19.0 bash "$axiarch_bootstrap_dir/init.sh" /path/to/your/project
 
 # Option 2: Manual copy
 cp AXIARCH.md /path/to/your/project/
@@ -89,7 +89,7 @@ cp axiarch-manifest.json /path/to/your/project/
 cp -r axiarch-scripts /path/to/your/project/
 ```
 
-Existing adopter projects can preview a selective upgrade with `bash axiarch-scripts/axiarch-upgrade.sh --to v1.18.0 --dry-run` when pinning the current stable release, or with `--to main --ref heads/main` when intentionally following the latest mainline. Older adopters without the helper can use the private temporary bootstrap procedure in [axiarch-scripts/README.md](axiarch-scripts/README.md#使い方--usage), review the downloaded helper, then run its dry-run preview. A temporary `axiarch_bootstrap_dir` created by `mktemp -d` with an explicit path template uses `TMPDIR` (or `/tmp` if unset or empty) on both macOS and Linux and keeps concurrent downloads separate; only a successful download is renamed to the executable file. The wizard preserves project-owned Blueprint state by default, keeps manifest-listed Axiarch-shared Blueprint rules reviewable for README/INDEX consistency, keeps source-repository-only files skipped by default unless explicitly selected in `--interactive`, and lets ambiguous groups be reviewed interactively with deduplicated action choices. In the Axiarch source repository, Check 15 also verifies the Claude Memory canonical boundary and source release-file Git tracking for current core release files, including `AXIARCH.md`, `axiarch-harness/`, and `axiarch-task-state.sh`; adopter projects skip that source-only tracking check.
+Existing adopter projects can preview a selective upgrade with `bash axiarch-scripts/axiarch-upgrade.sh --to v1.19.0 --dry-run` when pinning the current stable release, or with `--to main --ref heads/main` when intentionally following the latest mainline. Older adopters without the helper can use the private temporary bootstrap procedure in [axiarch-scripts/README.md](axiarch-scripts/README.md#使い方--usage), review the downloaded helper, then run its dry-run preview. A temporary `axiarch_bootstrap_dir` created by `mktemp -d` with an explicit path template uses `TMPDIR` (or `/tmp` if unset or empty) on both macOS and Linux and keeps concurrent downloads separate; only a successful download is renamed to the executable file. The wizard preserves project-owned Blueprint state by default, keeps manifest-listed Axiarch-shared Blueprint rules reviewable for README/INDEX consistency, keeps source-repository-only files skipped by default unless explicitly selected in `--interactive`, and lets ambiguous groups be reviewed interactively with deduplicated action choices. In the Axiarch source repository, Check 15 also verifies the Claude Memory canonical boundary and source release-file Git tracking for current core release files, including `AXIARCH.md`, `axiarch-harness/`, and `axiarch-task-state.sh`; adopter projects skip that source-only tracking check.
 
 ## Compatibility
 
@@ -97,7 +97,7 @@ Existing adopter projects can preview a selective upgrade with `bash axiarch-scr
 |:------|:-------|
 | OpenAI Codex | Unverified primary candidate — native `AGENTS.md` adapter pointing to `AXIARCH.md` + `.codex/hooks.json` integration; unverified in practical operation, no operation guarantee; v1.9.0 adds PostToolUse diff guard, v1.11.0 requires `update_plan` native plan sync where available |
 | Claude Code | Unverified primary candidate — native `CLAUDE.md` adapter pointing to `AXIARCH.md` + `.claude/settings.json` hook integration (UserPromptSubmit / PreToolUse / PostToolUse / SessionStart + reminder TTL + Check D task-boundary detection + diff guard); unverified in practical operation, no operation guarantee; v1.11.0 requires Task tools (`TaskCreate` / `TaskUpdate` / `TaskList` / `TaskGet`) where available |
-| Google Antigravity | ✅ Production-validated primary — native `.agents/rules/prompt_pointer.md` adapter pointing to `AXIARCH.md`; validated through real operational usage |
+| Google Antigravity | ✅ Production-validated primary — native `.agents/rules/prompt_pointer.md` adapter pointing to `AXIARCH.md` + `.agents/hooks.json` hook integration (`SessionStart` / `PreInvocation` / `PreToolUse` / `PostToolUse` + `PostInvocation`, plus `update_steps` / `update_focus` when available); validated through real operational usage |
 | Cursor | ⚠️ Extended pointer-only candidate via `.cursor/rules/axiarch.mdc`; unverified and not operation-guaranteed |
 | GitHub Copilot | ⚠️ Extended pointer-only candidate via `.github/copilot-instructions.md`; unverified and not operation-guaranteed |
 | Windsurf / Aider / Zed | ⚠️ Extended or unverified candidates; not operation-guaranteed |

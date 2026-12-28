@@ -398,10 +398,12 @@ Helper scripts keep session-specific documents under `.axiarch/sessions/{session
 Native state is separate from Markdown evidence.
 In Codex, use `update_plan` when available and keep exactly one step in progress while work is active. If unavailable, record that limitation and continue with Markdown evidence.
 In Claude Code, use the available native task tools when present and fall back only when unavailable.
+In Google Antigravity, use `update_steps` and `update_focus` when available to keep the live progress checklist in sync with Markdown evidence.
 
 ネイティブ状態はMarkdown証跡とは別物である。
 Codexでは利用可能な場合 `update_plan` を使い、作業中は進行中ステップを1件だけ維持する。利用不能ならその理由を記録しMarkdown証跡で継続する。
 Claude Codeでは利用可能なネイティブタスクツールを使い、利用不能な場合のみfallbackする。
+Google Antigravityでは利用可能な場合 `update_steps` と `update_focus` を使い、ライブ進捗チェックリストをMarkdown証跡と同期する。
 
 ---
 

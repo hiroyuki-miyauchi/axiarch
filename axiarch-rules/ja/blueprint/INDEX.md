@@ -183,6 +183,6 @@ SRE、インシデント管理、運用要件。
 
 ---
 
-**Last Updated**: 2026-09-15
-**Version**: v1.18.0 — WSL 2での検査経路、複数エージェント・日英の導入、UTF-8入出力、セッション・既存ファイル保護の修正を追加。独自Blueprintと既存記録を保持して更新する。 ハーネスエンジニアリングの計画・実行・監査・証跡・承認へ接続し、既存の固有状態を保持して更新する。
+**Last Updated**: 2026-12-28
+**Version**: v1.19.0 — Google Antigravityネイティブフック・スキル生成・マルチワークスペース対応および39 Universalルールペアの実運用知見拡充を追加。独自Blueprintと既存記録を保持して更新する。ハーネスエンジニアリングの計画・実行・監査・証跡・承認へ接続し、既存の固有状態を保持して更新する。
 **Structure**: Domain-based subdirectories (8 initial domains; approved additions supported)

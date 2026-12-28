@@ -43,7 +43,7 @@ class RuntimeTests(unittest.TestCase):
         self.target = self.root / "adopter"
         self.target.mkdir()
         self.env = {k: v for k, v in os.environ.items()
-                    if not k.startswith(("AXIARCH_", "CLAUDE_", "CODEX_", "GITHUB_", "GH_", "GIT_"))}
+                    if not k.startswith(("ANTIGRAVITY_", "AXIARCH_", "CLAUDE_", "CODEX_", "GITHUB_", "GH_", "GIT_"))}
         self.env.update(PYTHONDONTWRITEBYTECODE="1", GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1")
 
     def run_cmd(self, command, text="", expected=0, cwd=None, env=None):

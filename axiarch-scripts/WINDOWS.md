@@ -33,9 +33,9 @@ Gitの差分・追跡診断は `--no-lazy-fetch` に対応するGitを必要と�
 
 - Codex：Windowsアプリの統合ターミナルとエージェント環境は別設定です。ターミナルをWSLへ変更するだけでは足りません。エージェントをWSLへ切り替えてアプリを再起動し、プロジェクトとフックが同じ環境を使うことを確認します。現在のCodexはWSL 1をサポートしません。[公式説明](https://learn.chatgpt.com/docs/windows/windows-app)
 - Claude Code：WSL内へLinux版を導入し、WSL内から起動します。Windowsネイティブ版のGit Bash/PowerShell対応を、Axiarchの補助スクリプト対応と混同しません。[公式説明](https://code.claude.com/docs/en/setup)
-- Antigravity：Windows版アプリ・CLIの提供と、Axiarchを組み合わせたWindows/WSLの実務検証は別です。採用する製品の実行先・ファイル参照先がWSLと一致するか個別に確認します。単にWindows側でWSLフォルダを開いても実行先が切り替わったとはみなしません。従来の実務実証をWindows版・WSL版・別のCLI製品へ拡張しません。[公式CLIの対応OS](https://antigravity.google/docs/cli/install/)
+- Antigravity：Windows版アプリ・CLIの提供と、Axiarchを組み合わせたWindows/WSLの実務検証は別です。また、Windowsネイティブ環境のAntigravityは `.agents/hooks.json` のコマンドを `cmd /c` で実行するため、POSIXシェル・Pythonを前提とするAxiarchのフック補助はWSL 2内のLinux環境を前提とします。Windowsネイティブ環境で `.agents/hooks.json` のPOSIXコマンドを実行すると構文エラー等による非0終了となり、Antigravityの仕様上 `PreToolUse` の上書き保護が fail-open（保護無効）になり得るため、フック保護を有効にするには必ずWSL 2側で実行してください。採用する製品の実行先・ファイル参照先がWSLと一致するか個別に確認します。単にWindows側でWSLフォルダを開いても実行先が切り替わったとはみなしません。従来の実務実証をWindows版・WSL版・別のCLI製品へ拡張しません。[公式CLIの対応OS](https://antigravity.google/docs/cli/install/)
 
-差分の事後検査は未対応環境を `DIFF GUARD UNASSESSED` と通知します。既存の `warn` は通知・終了0、`block` は停止要求・終了2、`off` は検査無効という方針を維持します。警告モードの終了0を差分確認成功とは扱いません。
+差分の事後検査は未対応環境を `DIFF GUARD UNASSESSED` と通知します。Claude/Codexでは既存の `warn` は通知・終了0、`block` は停止要求・終了2、`off` は検査無効という方針を維持し、Antigravityの `PostInvocation` では非0終了によるfail-openを避けるため終了0で `injectSteps`（`block` 時は `terminationBehavior: "terminate"` 併用）を返します。警告モードの終了0を差分確認成功とは扱いません。
 
 認証情報や個人設定のWindows/WSL間コピー、フックの信頼確認の回避、WSLディストリビューションの自動変更は行いません。製品別の入口と更新時の信頼確認は `axiarch-scripts/AGENT_COMPATIBILITY.md` を参照してください。
 
@@ -72,9 +72,9 @@ For a new installation, review and execute `init.sh` using Bash inside WSL. For 
 
 - Codex: the integrated terminal and agent environment are independent. Select the WSL agent environment and restart the app; merely selecting a WSL terminal does not switch the agent. Verify that the project and hooks use the same environment. Current Codex does not support WSL 1. See the [official Windows guide](https://learn.chatgpt.com/docs/windows/windows-app).
 - Claude Code: install its Linux version inside WSL and launch it there. Native Git Bash/PowerShell support does not supply Axiarch's POSIX requirements. See [official setup](https://code.claude.com/docs/en/setup).
-- Antigravity: native Windows app/CLI availability is separate from Axiarch validation on Windows/WSL. Verify the actual product's execution and file locations. Opening a WSL folder from Windows alone does not change the execution environment. Prior practical validation is not extended to Windows, WSL or a different CLI product. See the [CLI platform documentation](https://antigravity.google/docs/cli/install/).
+- Antigravity: native Windows app/CLI availability is separate from Axiarch validation on Windows/WSL. On native Windows, Antigravity executes `.agents/hooks.json` commands via `cmd /c`, so Axiarch's POSIX shell/Python hook helpers require the Linux environment inside WSL 2. Running the bundled POSIX commands under native Windows `cmd /c` fails with a non-zero exit, which causes Antigravity's `PreToolUse` overwrite guard to fail open; always run hooks inside WSL 2 when relying on hook protection. Verify the actual product's execution and file locations. Opening a WSL folder from Windows alone does not change the execution environment. Prior practical validation is not extended to Windows, WSL or a different CLI product. See the [CLI platform documentation](https://antigravity.google/docs/cli/install/).
 
-The post-edit diff observer reports unsupported runtimes as `DIFF GUARD UNASSESSED`. It retains the configured policy: `warn` notifies and exits 0, `block` requests a pause and exits 2, and `off` disables observation. Exit 0 in warning mode is not a successful diff assessment.
+The post-edit diff observer reports unsupported runtimes as `DIFF GUARD UNASSESSED`. On Claude/Codex it retains `warn` (notice, exit 0), `block` (pause request, exit 2), and `off` (disabled); on Antigravity `PostInvocation` it exits 0 with `injectSteps` (plus `terminationBehavior: "terminate"` in `block` mode) to avoid non-zero fail-open behavior. Exit 0 in warning mode is not a successful diff assessment.
 
 Do not automatically copy credentials/personal settings between Windows and WSL, bypass hook trust or change distributions. Entrypoints and trust checks are documented in `axiarch-scripts/AGENT_COMPATIBILITY.md`.
 

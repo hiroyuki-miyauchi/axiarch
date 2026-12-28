@@ -23,6 +23,70 @@ See the release audit for all-version artifact checks, metadata mismatches and d
 
 ---
 
+## [1.19.0] — 2026-12-28
+
+### 概要 / Overview
+
+Google Antigravity 向けにネイティブのフック補強（`.agents/hooks.json`）、許可リスト（`.agents/axiarch-overwrite-allow.txt`）、スキル生成（`.agents/skills/axiarch-*/SKILL.md`）、マルチワークスペース・worktree・環境変数解決・静的診断を追加し、どの配置環境でも Codex / Claude Code と同等に Axiarch の補強機構を動かせるようにした minor 版。あわせて、v1.18.0 以降に `main` へ取り込んだ 39 Universal ルールペア（日英 78 ファイル）の実運用知見の一般化追記も含む。既存の公開パス・CLI・保存形式・Claude Code / Codex の挙動は維持する。
+
+This minor release adds native Google Antigravity hook reinforcement (`.agents/hooks.json`), a dedicated overwrite allowlist (`.agents/axiarch-overwrite-allow.txt`), optional skill generation (`.agents/skills/axiarch-*/SKILL.md`), multi-workspace and worktree resolution, runtime environment integration, and static hook diagnostics so Axiarch's reinforcement layer works portably on Antigravity alongside Codex and Claude Code. It also includes the post-v1.18.0 additive refinements distilled into 39 bilingual Universal Rule pairs (78 files, PR #71). Existing public paths, CLI contracts, storage formats, and Claude Code / Codex behavior remain backward-compatible.
+
+### 追加 / Added
+
+- `.agents/hooks.json` を追加。Google Antigravity の名前付きフックと厳格な camelCase protojson 契約に対応し、`SessionStart`、`PreInvocation`（`invocationNum == 0` ゲート＋`lastUserInput` Check D）、`PreToolUse`（`write_file|write_to_file`、終了 0 + `{"decision":"deny","reason":"..."}` の fail-closed 遮断、`.agents/axiarch-overwrite-allow.txt`）、`PostToolUse` + `PostInvocation`（元ツール出力を破壊しない 2 段階 Diff Guard）を提供する。
+- Add `.agents/hooks.json` supporting Google Antigravity's named-hook format and strict camelCase protojson contract across `SessionStart`, `PreInvocation` (`invocationNum == 0` gate plus `lastUserInput` Check D), `PreToolUse` (`write_file|write_to_file`, exit-0 fail-closed deny and `.agents/axiarch-overwrite-allow.txt`), and non-destructive two-stage `PostToolUse` + `PostInvocation` diff guard.
+- `axiarch-scripts/axiarch-prompts-install.sh` および `axiarch-scripts/axiarch_setup.py` に `--agent claude|antigravity|all` を追加し、`.agents/skills/axiarch-*/SKILL.md` の生成・編集保護・クリーン・`--agent all` 時の 2 段階原子的適用に対応。`init.sh` でも Antigravity 選択＋プロンプト導入時にスキル生成を opt-in 選択できるようにした。
+- Add `--agent claude|antigravity|all` to `axiarch-scripts/axiarch-prompts-install.sh` and `axiarch-scripts/axiarch_setup.py` for `.agents/skills/axiarch-*/SKILL.md` generation, edit protection, cleanup, and two-phase atomic application under `--agent all`, plus opt-in skill generation during `init.sh` when selecting Antigravity with prompts.
+- Antigravity 専用の隔離回帰テスト `tests/test_antigravity_hooks.py`（24 ケース：公式ランチャー、POSIX `/bin/sh` 実行互換、ライフサイクル、`PreToolUse`、許可リスト隔離、macOS `/tmp` 等絶対パス allowlist 正規化、2 段階 Diff Guard、静的検査、スキル生成、マルチワークスペース、Git worktree、stale diff notice 破棄、旧採用先 Safe Upgrade、`ANTIGRAVITY_*` 境界、C ロケール＋Unicode パス、依存欠落、symlink 偽装 `AXIARCH.md`・`axiarch-scripts` ディレクトリ symlink 拒否、製品間ランチャー混入・混合ペイロード拒否、`PostInvocation` 破損 JSON 時未確認通知、`symlink/..` バイパス＆`artifactDirectoryPath` 境界＆2 階層上親 symlink 追記遮断、切替先未信頼スクリプト非実行、Diff Guard 環境変数汚染防止・root/WSL 耐性 `TMPDIR` 検知、ref/version パストラバーサル拒否）を追加。
+- Add isolated Antigravity regressions in `tests/test_antigravity_hooks.py` (24 test cases covering bundled launchers, POSIX `/bin/sh` execution, lifecycle, `PreToolUse`, allowlist isolation and absolute-path prefix normalization, two-stage diff guard, static inspection, skill generation, multi-workspace, Git worktrees, stale diff-notice dismissal, legacy adopter Safe Upgrade, `ANTIGRAVITY_*` boundaries, C-locale Unicode paths, missing helpers, symlinked `AXIARCH.md` and `axiarch-scripts` rejection, cross-agent launcher mixing and conflicting payload rejection, malformed-JSON `PostInvocation` unassessed reporting, `symlink/..` and `artifactDirectoryPath` and multi-level ancestor symlink protection, non-execution of switched-project scripts, diff-guard env hygiene and root/WSL-safe `TMPDIR` detection, and ref/version traversal rejection).
+- プロダクション開発の教訓を一般化し、`ai` / `core` / `design` / `engineering` / `operations` / `product` / `quality` / `security` の 39 Universal ルールペア（日英 78 ファイル、各言語 +1,417 行）へ既存見出し番号を維持したまま追記（PR #71）。
+- Distill project-agnostic production lessons additively across 39 bilingual Universal Rule pairs (78 files, +1,417 lines per language) spanning `ai`, `core`, `design`, `engineering`, `operations`, `product`, `quality`, and `security` without altering existing numbered headings (PR #71).
+
+### 変更 / Changed
+
+- `init.sh`、`axiarch-manifest.json`、`axiarch-scripts/axiarch-upgrade.sh`、`axiarch-scripts/axiarch_inspect.py`、`axiarch-scripts/check-axiarch-health.sh` を `.agents/hooks.json` に対応。`check-axiarch-health.sh` の Check 1 は共存する全フック設定を列挙し、Check 4 は `ANTIGRAVITY_AGENT` / `ANTIGRAVITY_CONVERSATION_ID` 検出時に Antigravity ランタイムとして判定する。
+- Integrate `.agents/hooks.json` into `init.sh`, `axiarch-manifest.json`, `axiarch-scripts/axiarch-upgrade.sh`, `axiarch-scripts/axiarch_inspect.py`, and `axiarch-scripts/check-axiarch-health.sh`. Check 1 lists all coexisting hook configurations and Check 4 recognizes Antigravity runtimes via `ANTIGRAVITY_AGENT` / `ANTIGRAVITY_CONVERSATION_ID`.
+- `axiarch-scripts/axiarch_state.py` の直接 CLI セッション解決に `ANTIGRAVITY_CONVERSATION_ID` フォールバックを追加し、`axiarch-scripts/axiarch_hook.py` は Antigravity ペイロード時のみ同変数を最終フォールバックとして参照するよう製品間分離した。
+- Add `ANTIGRAVITY_CONVERSATION_ID` as a direct-CLI fallback in `axiarch-scripts/axiarch_state.py`, while scoping hook-level fallback strictly to Antigravity payloads in `axiarch-scripts/axiarch_hook.py` so inherited parent variables cannot leak across products.
+- `AXIARCH.md`、`README.md`、`llms.txt`、`llms-full.txt`、`axiarch-rules/{ja,en}/{LOADING_PROTOCOL,README,INDEX}.md`、`axiarch-harness/{ja,en}/TASK_STATE_PROTOCOL.md`、`axiarch-prompts/README.md`、`axiarch-scripts/{AGENT_COMPATIBILITY,README,WINDOWS}.md` に Antigravity ネイティブフック、`update_steps` / `update_focus` 同期、スキル生成、Windows ネイティブ `cmd /c` 制約（WSL 2 前提）を日英対称で反映。
+- Synchronize bilingual documentation across `AXIARCH.md`, `README.md`, `llms.txt`, `llms-full.txt`, `axiarch-rules/{ja,en}/{LOADING_PROTOCOL,README,INDEX}.md`, `axiarch-harness/{ja,en}/TASK_STATE_PROTOCOL.md`, `axiarch-prompts/README.md`, and `axiarch-scripts/{AGENT_COMPATIBILITY,README,WINDOWS}.md` for Antigravity native hooks, `update_steps` / `update_focus` sync, skill generation, and Windows WSL 2 requirements.
+- 本体リポジトリの `.gitignore` にローカル生成スキル `.agents/skills/axiarch-*/` を追加し、生成物がソースリポジトリへ誤混入しないようにした。
+- Add locally generated `.agents/skills/axiarch-*/` adapters to the repository `.gitignore` so generated artifacts are not accidentally committed to the Axiarch source tree.
+
+### 修正 / Fixed
+
+- マルチワークスペース環境で `cwd` 省略時に `workspacePaths[0]` だけを参照する問題を修正し、ランチャー親一致優先・一意解決・複数 `AXIARCH.md` 曖昧時エラー停止へ改善した。
+- Fix `workspacePaths` resolution previously checking only `workspacePaths[0]` when `cwd` is omitted; now prefers the launcher's owning project, resolves uniquely, and rejects ambiguous multiple `AXIARCH.md` roots.
+- 中断・キャンセルされた前ターンの pending diff notice が次ターンへ持ち越されるリスクに対し、`PostToolUse` の `stepIdx` と `PostInvocation` の `initialNumSteps` 照合による stale notice 破棄と、`PreInvocation` ターン先頭での掃除を追加。あわせて共有 `/tmp` でのマルチユーザー衝突を防ぐ UID 付き通知キー、依存欠落時 `PostInvocation` の明示的 `[DIFF GUARD UNASSESSED]` 出力（64 KiB 読取上限・Bash 3.2 互換）、および `os.name != 'posix'` の先行判定を修正した。
+- Prevent stale pending diff notices from interrupted turns from leaking into later turns by matching `PostToolUse` `stepIdx` against `PostInvocation` `initialNumSteps` and clearing leftovers on `PreInvocation` turn start. Also add UID-scoped `/tmp` notice keys, explicit `[DIFF GUARD UNASSESSED]` output on `PostInvocation` when helpers are absent (bounded to 64 KiB with Bash 3.2-compatible matching), and early non-POSIX checks before `Path(__file__)`.
+- Antigravity ランチャーで `$PWD` 絶対パス検証・`bash` 存在確認・symlink 偽装の `AXIARCH.md` および `axiarch-scripts` ディレクトリ／スクリプトの symlink・欠落・読取不可を拒否（ルート未解決とスクリプト利用不可の stdout JSON を分離、`PostInvocation` フォールバックの `block` モード停止対応を含む）し、`PreToolUse` で `os.path.normpath()` 単独依存をやめて POSIX 実体解決と字句正規化の二重検査（Claude Code / Codex 含む 3 製品共通）へ移行して `symlink/..`・`nonexistent/..`・`file/.`・二重実在 allowlist 迂回・境界 symlink 経由の `artifactDirectoryPath`／追記バイパス・混合ペイロードを封鎖。あわせて macOS `/tmp`・`/var` での未解決パス誤拒否・絶対パス allowlist 正規化・`axiarch_state.inside()` 未解決 root 誤爆を解消し、切替先 `PROJECT_DIR` 内の未信頼スクリプト非実行、イベント名不一致および不正セッション時の `legacy` 通知汚染防止、例外・キャッシュエラー経由の絶対パス／Git コマンドライン非露出、`axiarch_inspect.py` の symlink 検出時 JSON 完走、`axiarch_upgrade.py` `files.sha256` の UTF-8/`fsync`/cleanup、`axiarch-upgrade.sh` の POSIX 共通権限維持、`check-axiarch-health.sh` の Git Bash + Windows Python 事前診断、`init.sh`/`axiarch-upgrade.sh` の ref/version 検証強化、CI での macOS 本体 health 実行を追加した。
+- Harden Antigravity launchers with absolute `$PWD`, `bash` availability, and non-symlink checks on `AXIARCH.md`, `axiarch-scripts/`, and hook scripts (with distinct root-unresolved vs. script-unavailable stdout JSON and `block`-mode `PostInvocation` fallback termination), replace single-pass `os.path.normpath()` folding in `PreToolUse` with dual POSIX + lexical existence checks across Antigravity, Claude Code, and Codex to block `symlink/..`, `nonexistent/..`, `file/.`, dual-target allowlist, boundary-symlink `artifactDirectoryPath`/append, and mixed-schema fail-open bypasses, fix macOS `/tmp`/`/var` false-denies and absolute allowlist normalization and unresolved-root handling in `axiarch_state.inside()`, pin helper execution to the invoking checkout, reject mismatched hook event names and prevent invalid sessions from clobbering `legacy` diff notices, sanitize absolute paths and Git command lines from exception and cache-error notices, keep `axiarch_inspect.py` JSON output intact on symlinked scripts, add UTF-8/`fsync`/cleanup to `axiarch_upgrade.py` `files.sha256`, use portable Python chmod in `axiarch-upgrade.sh`, add early POSIX preflight in `check-axiarch-health.sh`, tighten ref/version validation, and run source health on macOS in CI.
+- `init.sh` の事前必須ファイル検査に `axiarch-scripts/axiarch_scope.py` を追加し、`axiarch-init-task-md.sh` で入力異常時の警告メッセージが後続処理で上書きされないよう修正した。
+- Include `axiarch-scripts/axiarch_scope.py` in `init.sh`'s preflight required-file check and prevent subsequent session lookup from overwriting an earlier `INPUT_WARNING` in `axiarch-init-task-md.sh`.
+
+### 互換性と更新 / Compatibility and upgrade
+
+- 既存採用先は [更新手順](axiarch-scripts/README.md#使い方--usage) に従い、公開後の `v1.19.0` を指定して `--dry-run` で差分を確認し、独自 Blueprint・教訓・設定・セッション記録を保持して適用する。`.agents/hooks.json` は `agent_hooks`（`risk=medium`, `policy=review`）のため `--safe-only` では `REVIEW` として保護され、`--interactive` 等の明示選択で導入する。
+- Existing adopters should preview `v1.19.0` with `--dry-run` per the upgrade guide while retaining custom Blueprints, lessons, settings, and sessions. Because `.agents/hooks.json` belongs to `agent_hooks` (`risk=medium`, `policy=review`), `--safe-only` leaves it in `REVIEW` until explicitly accepted (e.g., via `--interactive`).
+- 公開 CLI・記録形式・Claude Code / Codex 設定に破壊的変更はない。Windows で Antigravity フック補助を使う場合は、ネイティブ Windows の `cmd /c` ではなく [Windowsガイド](axiarch-scripts/WINDOWS.md) に従い WSL 2 内の Linux 環境を使用する。
+- Public CLI, record formats, and Claude Code / Codex setups have no breaking changes. When using Antigravity hook helpers on Windows, run inside WSL 2's Linux environment per the Windows guide rather than native Windows `cmd /c`.
+
+### 検証と限界 / Verification and limits
+
+- リリース準備時点のローカル検証（macOS / Python 3 / Bash / POSIX `/bin/sh` / ShellCheck 0.12.0 / markdownlint-cli2 0.25.0）で、全 33 ユニットテストモジュール計 390 件中 389 件成功・1 件は実 Windows CI 専用スキップ（失敗 0 件）、`shellcheck --severity=error` エラー 0 件、`markdownlint-cli2` 222 ファイル（追跡対象＋ローカル未追跡の作業文書を含む）0 issues、日英相対パス完全対称性、16 段階 `check-axiarch-health.sh --quiet`、`tests/check_documentation.py`、`tests/release_notes.py`、`privacy-check` を確認した。あわせて Google Antigravity 実機セッション上で `.agents/hooks.json` の `PreInvocation` と `PostToolUse` → `PostInvocation` 2 段階 Diff Guard の発火を確認した。PR およびマージ後の `main` では Ubuntu・macOS・Windows / WSL 2 の共通 CI で同一コミットを再検証する。
+- Local pre-release verification (macOS, Python 3, Bash, POSIX `/bin/sh`, ShellCheck 0.12.0, markdownlint-cli2 0.25.0) passed 389 of 390 tests across all 33 unittest modules (with 1 real-Windows-CI-only skip and 0 failures), `shellcheck --severity=error` (0 errors), `markdownlint-cli2` (0 issues across 222 workspace Markdown files including tracked and local untracked work docs), exact bilingual path symmetry, 16-stage `check-axiarch-health.sh --quiet`, `tests/check_documentation.py`, `tests/release_notes.py`, and `privacy-check`, plus live Antigravity session firing for `PreInvocation` and two-stage `PostToolUse` → `PostInvocation` diff guard. PR and post-merge `main` commits are revalidated by the shared Ubuntu, macOS, and Windows/WSL 2 CI workflows.
+- Google Antigravity は確認した実務環境・作業の範囲で実証済みであり、新規セッション開始時の `SessionStart` や実機 `write_file` 遮断など一部イベントの網羅的挙動は隔離テストで検証している。Codex・Claude Code・その他エージェントは引き続き未実証・動作保証なし。フックと診断は構造・対応イベントの検査であり、AI の意味理解・全操作の安全性・翻訳の完全性を保証しない。
+- Google Antigravity is validated within the observed environments and tasks, with full event coverage verified in isolated regressions. Codex, Claude Code, and other agents remain unverified without operation guarantees. Hooks and diagnostics verify declared structure and bounded events rather than semantic understanding, all-operation safety, or translation completeness.
+
+### 比較と関連情報 / References
+
+- [v1.18.0からの比較][1.19.0] および PR #71（39 Universal ルールペア追記、コミット `6b6c5db` / `569670b`）を参照する。比較先タグ `v1.19.0` は公開時に作成される。
+- Review the comparison from v1.18.0 above and PR #71 (39 Universal Rule pairs added in commits `6b6c5db` / `569670b`). The destination tag `v1.19.0` is created at publication.
+- 過去の全公開版の監査と訂正は [訂正台帳](RELEASE_AUDIT.md)、リリース管理手順は [RELEASING.md](RELEASING.md) を参照する。既存タグと配布済みコードは変更しない。
+- See the release audit ledger and releasing guide for historical audits and publication procedures; existing tags and previously distributed code remain unchanged.
+
+---
+
 ## [1.18.0] — 2026-09-15
 
 ### 概要 / Overview
@@ -1332,3 +1396,4 @@ Built from hundreds of AI-assisted development sessions on Google Antigravity du
 
 [1.17.0]: https://github.com/hiroyuki-miyauchi/axiarch/compare/v1.16.0...v1.17.0
 [1.18.0]: https://github.com/hiroyuki-miyauchi/axiarch/compare/v1.17.0...v1.18.0
+[1.19.0]: https://github.com/hiroyuki-miyauchi/axiarch/compare/v1.18.0...v1.19.0

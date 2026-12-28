@@ -182,6 +182,6 @@ Follow Steps 1–6 in `axiarch-rules/{lang}/CRYSTALLIZATION_PROTOCOL.md`. No new
 
 ---
 
-**Last Updated**: 2026-09-15
-**Version**: v1.18.0 — Adds WSL 2 verification, multi-agent bilingual installation coverage, UTF-8 I/O and session/existing-file protection fixes. Preserve local Blueprint state and existing records during upgrades. Connects these contracts to Harness Engineering for planning, execution, audit, evidence and approval; upgrades preserve project-specific state.
+**Last Updated**: 2026-12-28
+**Version**: v1.19.0 — Adds native Google Antigravity hooks, optional skill generation, multi-workspace support, and additive production lessons across 39 Universal Rule pairs. Preserve local Blueprint state and existing records during upgrades. Connects these contracts to Harness Engineering for planning, execution, audit, evidence and approval; upgrades preserve project-specific state.
 **Structure**: Domain-based subdirectories (8 initial domains; approved additions supported)

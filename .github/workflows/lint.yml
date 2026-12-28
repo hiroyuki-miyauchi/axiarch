@@ -171,6 +171,8 @@ jobs:
           python3 -c 'import platform; print(platform.platform())'
       - name: 実動作テスト
         run: python3 -m unittest discover -s tests -p 'test_*.py' -v
+      - name: Axiarch本体健全性診断
+        run: bash axiarch-scripts/check-axiarch-health.sh --quiet
 
   windows-compatibility:
     name: "Windows native診断とWSL 2実動作回帰"

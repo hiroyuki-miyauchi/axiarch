@@ -14,7 +14,7 @@
 | `--mode status` | `.axiarch/tasks/` を読み、全担当の共通参照一覧を表示。複製した索引は正本にしない |
 | ルートの3文書 | 旧導入先の記録を保持。存在しない場合だけ共通参照ポインターを生成 |
 
-直接CLIのセッションIDは `--session`、`AXIARCH_SESSION_ID`、`CODEX_THREAD_ID` の順に解決する。hookは入力の `session_id` / `sessionId` を先に検証し、両方がある場合は一致を必要とする。その上で `AXIARCH_SESSION_ID` の意図的な指定、入力ID、最後に `CODEX_THREAD_ID` の順で選ぶ。親プロセスから継承したCodexのIDで別製品の入力IDを隠さず、環境変数があっても不正な入力IDを無視しない。タスクIDはCLIまたは `AXIARCH_TASK_ID`。IDが無い起動は新規IDを生成して出力する。自動的に他セッションを選ばない。次回は出力IDを指定する。IDは認証情報ではない。
+直接CLIのセッションIDは `--session`、`AXIARCH_SESSION_ID`、その次に実行環境に応じたフォールバック（`ANTIGRAVITY_AGENT` が設定されている場合は `ANTIGRAVITY_CONVERSATION_ID` → `CODEX_THREAD_ID`、それ以外は `CODEX_THREAD_ID` → `ANTIGRAVITY_CONVERSATION_ID`）の順に解決する。hookは入力の `session_id` / `sessionId` / `conversationId`（Antigravity）を先に検証し、複数がある場合は一致を必要とする。その上で `AXIARCH_SESSION_ID` の意図的な指定、入力ID、最後に該当製品のフォールバック環境変数（Antigravity は `ANTIGRAVITY_CONVERSATION_ID`、それ以外は `CODEX_THREAD_ID`）の順で選ぶ。親プロセスから継承した他製品のIDで別製品の入力IDを隠さず、環境変数があっても不正な入力IDを無視しない。タスクIDはCLIまたは `AXIARCH_TASK_ID`。IDが無い起動は新規IDを生成して出力する。自動的に他セッションを選ばない。次回は出力IDを指定する。IDは認証情報ではない。
 
 UUID形式のフォルダ名は衝突回避と再開に使う内部キーであり、作業名ではない。`--mode status` と `--mode sessions` は正本の `goal` を先頭に表示し、作業の目的で識別する。sessions一覧はbindingとタスク正本から都度読み、別の名称台帳を作らない。既存フォルダの手動改名は参照を壊すため行わない。新規IDを明示する場合は `audit-2026-09-13-agent-a` のような作業に合うASCII名も使えるが、既存IDと重複させない。例の作業名・日付は固定値ではない。
 
@@ -60,7 +60,7 @@ bash axiarch-scripts/axiarch-task-state.sh --mode new --task migration-review --
 
 `--mode path --session <ID>` は読み取り専用で、bindingと参照先の共有 `state.json` の形式・ID対応を確認してから記録先を返す。欠落・不正・不一致は終了2とし、既存記録を生成し直さない。これは構造の確認であり、過去の証拠ハッシュや確認時刻の鮮度を再評価する完了検査ではない。Markdownの内容・読了も証明しない。
 
-Codex/Claudeの補足フックは、選択した既存セッションの解決失敗を `TASK STATE WARNING` として日英で通知し、短縮表示のTTL内でも完全な補足へ戻す。任意の作業範囲検知を無効化しても、この異常通知は隠さない。保存されたJSONや解析エラーの生内容は補足へ転載しない。未作成のセッションは異常とせず、H0の読取だけに記録生成・修復を必須としない。既存証拠を再利用するときは、binding、共有状態、履歴を直接確認して復旧し、元記録を自動移動・削除・上書きしない。Antigravityやフック未対応環境は同じCLIで記録先を確認できるが、同じ通知が自動注入される意味ではない。
+Codex・Claude Code・Google Antigravity（`.agents/hooks.json` 導入時）の補足フックは、選択した既存セッションの解決失敗を `TASK STATE WARNING` として日英で通知し、短縮表示のTTL内でも完全な補足へ戻す。任意の作業範囲検知を無効化しても、この異常通知は隠さない。保存されたJSONや解析エラーの生内容は補足へ転載しない。未作成のセッションは異常とせず、H0の読取だけに記録生成・修復を必須としない。既存証拠を再利用するときは、binding、共有状態、履歴を直接確認して復旧し、元記録を自動移動・削除・上書きしない。フック未対応・未導入環境は同じCLIで記録先を確認できるが、同じ通知が自動注入される意味ではない。
 
 `schema_version=1`。タスクに `task_id`、`revision`（整数）、`owner`、`goal`、`phase`（draft / active / complete）、`max_age_seconds`（正の秒数、既定86400）、`criteria` 配列を持つ。
 

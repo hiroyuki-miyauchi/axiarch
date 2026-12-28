@@ -25,10 +25,10 @@ HASH_KEY = 'axiarch-generated-sha256: '
 @contextmanager
 def locked(root):
     # Share the upgrade lock; keep it outside the adopter, including on previews.
-    fd = os.open(upgrade_lock_path(root), os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    fd = os.open(upgrade_lock_path(root), os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
     try:
         info = os.fstat(fd)
-        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid():
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_nlink != 1:
             raise ValueError('unsafe lock file')
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         yield
@@ -71,8 +71,14 @@ def owned(content):
     return expected == hashlib.sha256(''.join(line for line in lines if line != hashes[0]).encode()).hexdigest()
 
 
+def _extract_title(prompt):
+    raw = next((line[2:].strip() for line in prompt.read_text(encoding='utf-8').splitlines() if line.startswith('# ')), 'Axiarch prompt')
+    cleaned = ''.join(' ' if (ord(ch) < 32 or ord(ch) == 127 or ch in '\x85\u2028\u2029') else ch for ch in raw).strip()
+    return cleaned or 'Axiarch prompt'
+
+
 def render(prompt, rel, lang):
-    title = next((line[2:].strip() for line in prompt.read_text(encoding='utf-8').splitlines() if line.startswith('# ')), 'Axiarch prompt')
+    title = _extract_title(prompt)
     protocol = f'axiarch-rules/{lang}/LOADING_PROTOCOL.md'
     if lang == 'ja':
         body = (f'正本プロンプト `{rel}` を実際に読み、適用範囲に応じた手順を実行してください。\n'
@@ -93,65 +99,175 @@ def render(prompt, rel, lang):
     return text.replace('---\n', '---\n' + HASH_KEY + sha + '\n', 1).encode()
 
 
+def render_skill(prompt, rel, lang, slug):
+    title = _extract_title(prompt)
+    protocol = f'axiarch-rules/{lang}/LOADING_PROTOCOL.md'
+    if lang == 'ja':
+        description = f'{title}（正本プロンプト {rel} を直接参照して実行）'
+        body = (f'# {title}\n\n'
+                f'正本プロンプト `{rel}` を実際に読み、適用範囲に応じた手順を実行してください。\n'
+                f'`AXIARCH.md` と `{protocol}` を参照し、必要な内容を読んだ後に実際の読込範囲だけを報告してください。\n'
+                'このスキルの表示はロード完了の証拠ではありません。H0/H1にH2の記録を要求しません。\n')
+    else:
+        description = f'{title} (read and apply canonical prompt {rel})'
+        body = (f'# {title}\n\n'
+                f'Read the canonical prompt `{rel}` and follow its applicable procedure.\n'
+                f'Apply `AXIARCH.md` and `{protocol}`; report only the ranges actually read.\n'
+                'Displaying this skill is not proof of loading. Do not impose H2 records on H0/H1 work.\n')
+    text = ('---\nname: ' + json.dumps(slug, ensure_ascii=False) + '\ndescription: '
+            + json.dumps(description, ensure_ascii=False) + '\n---\n' + MARKER + '\n\n' + body)
+    sha = hashlib.sha256(text.encode()).hexdigest()
+    return text.replace('---\n', '---\n' + HASH_KEY + sha + '\n', 1).encode()
+
+
+def _load_canonical_prompts(root, lang):
+    if lang == 'auto':
+        lang = native_language(root)
+    library = checked(root, f'axiarch-prompts/{lang}')
+    if not library.is_dir():
+        raise ValueError('install the selected prompt library into the target first; --source does not copy it')
+    for rel in ('AXIARCH.md', f'axiarch-rules/{lang}/LOADING_PROTOCOL.md'):
+        if not checked(root, rel).is_file():
+            raise ValueError('canonical protocol missing: ' + rel)
+    found = []
+    seen = set()
+    for p in sorted(library.glob('*/*.md')):
+        rel = p.relative_to(root).as_posix()
+        p = checked(root, rel)
+        if (not p.is_file()
+                or not re.fullmatch(r'[A-Za-z0-9_-]+', p.parent.name)
+                or not re.fullmatch(r'[A-Za-z0-9_-]+', p.stem)):
+            raise ValueError(f'unsupported prompt filename: {rel}')
+        slug = 'axiarch-' + p.stem.replace('_', '-').lower()
+        if slug in seen:
+            raise ValueError(f'duplicate command name: {slug}.md')
+        seen.add(slug)
+        found.append((slug, p, rel))
+    if not found:
+        raise ValueError('no canonical prompts found; existing commands retained')
+    return lang, found
+
+
+def _plan_claude_commands(root, canonical):
+    commands = checked(root, '.claude/commands')
+    if commands.exists() and not commands.is_dir():
+        raise ValueError('command directory is not a directory')
+    existing = {}
+    for p in sorted(commands.iterdir()) if commands.is_dir() else []:
+        if not (p.name.casefold().startswith('axiarch-') and p.name.casefold().endswith('.md')):
+            continue
+        p = checked(root, p.relative_to(root).as_posix())
+        if not p.is_file():
+            raise ValueError(f'command is not a regular file: {p.name}')
+        existing[p.name] = p.read_bytes()
+    generated = {name for name, content in existing.items() if owned(content)}
+    existing_names = {name.casefold(): name for name in existing}
+    if len(existing_names) != len(existing):
+        raise ValueError('command names collide on case-insensitive filesystems')
+    desired = {}
+    if canonical is not None:
+        lang, items = canonical
+        for slug, p, rel in items:
+            desired[slug + '.md'] = render(p, rel, lang)
+    # No deletions or replacements until the whole plan is safe.
+    conflicts = [name for name in desired if name.casefold() in existing_names
+                 and existing_names[name.casefold()] not in generated]
+    edited = [name for name, content in existing.items() if name not in generated and MARKER.encode() in content]
+    if conflicts or edited:
+        raise ValueError('preserved custom, edited or legacy commands; review/move them before retry: '
+                         + ', '.join(sorted(set(conflicts + edited))))
+    removals = sorted(generated - desired.keys())
+    writes = [(name, content) for name, content in desired.items() if existing.get(name) != content]
+    return removals, writes
+
+
+def _apply_claude_commands(root, args, plan):
+    removals, writes = plan
+    for name in removals:
+        print(('Would remove: ' if args.dry_run else 'Remove: ') + name)
+        if not args.dry_run:
+            checked(root, '.claude/commands/' + name).unlink()
+    for name, content in writes:
+        print(('Would generate: ' if args.dry_run else 'Generate: ') + name)
+        if not args.dry_run:
+            write_bytes(checked(root, '.claude/commands/' + name), content)
+
+
+def _plan_antigravity_skills(root, canonical):
+    skills_root = checked(root, '.agents/skills')
+    if skills_root.exists() and not skills_root.is_dir():
+        raise ValueError('skills directory is not a directory')
+    existing = {}
+    for entry in sorted(skills_root.iterdir()) if skills_root.is_dir() else []:
+        if not entry.name.casefold().startswith('axiarch-'):
+            continue
+        skill_dir = checked(root, entry.relative_to(root).as_posix())
+        if not skill_dir.is_dir():
+            raise ValueError(f'skill entry is not a directory: {entry.name}')
+        for child in skill_dir.iterdir():
+            if child.name.casefold() == 'skill.md' and child.name != 'SKILL.md':
+                raise ValueError(f'skill file name collides on case-insensitive filesystems: {entry.name}/{child.name}')
+        skill_file = checked(root, f'.agents/skills/{entry.name}/SKILL.md')
+        if skill_file.exists():
+            if not skill_file.is_file():
+                raise ValueError(f'skill file is not a regular file: {entry.name}/SKILL.md')
+            existing[entry.name] = skill_file.read_bytes()
+        else:
+            existing[entry.name] = None
+    generated = {name for name, content in existing.items() if content is not None and owned(content)}
+    existing_names = {name.casefold(): name for name in existing}
+    if len(existing_names) != len(existing):
+        raise ValueError('skill names collide on case-insensitive filesystems')
+    desired = {}
+    if canonical is not None:
+        lang, items = canonical
+        for slug, p, rel in items:
+            desired[slug] = render_skill(p, rel, lang, slug)
+    conflicts = [name for name in desired if name.casefold() in existing_names
+                 and existing_names[name.casefold()] not in generated]
+    edited = [name for name, content in existing.items()
+              if name not in generated and content is not None and MARKER.encode() in content]
+    if conflicts or edited:
+        raise ValueError('preserved custom, edited or legacy skills; review/move them before retry: '
+                         + ', '.join(sorted(set(conflicts + edited))))
+    removals = sorted(generated - desired.keys())
+    writes = [(name, content) for name, content in desired.items() if existing.get(name) != content]
+    return removals, writes
+
+
+def _apply_antigravity_skills(root, args, plan):
+    removals, writes = plan
+    for name in removals:
+        rel = f'.agents/skills/{name}/SKILL.md'
+        print(('Would remove: ' if args.dry_run else 'Remove: ') + rel)
+        if not args.dry_run:
+            checked(root, rel).unlink()
+            skill_dir = checked(root, f'.agents/skills/{name}')
+            if skill_dir.is_dir() and not any(skill_dir.iterdir()):
+                skill_dir.rmdir()
+    for name, content in writes:
+        rel = f'.agents/skills/{name}/SKILL.md'
+        print(('Would generate: ' if args.dry_run else 'Generate: ') + rel)
+        if not args.dry_run:
+            write_bytes(checked(root, rel), content)
+
+
 def prompts(args):
     root = Path(args.target).resolve(strict=True)
+    target_agent = args.agent or 'claude'
+    if target_agent not in ('claude', 'antigravity', 'all'):
+        raise ValueError('prompts --agent must be claude, antigravity, or all')
     with locked(root):
-        commands = checked(root, '.claude/commands')
-        if commands.exists() and not commands.is_dir():
-            raise ValueError('command directory is not a directory')
-        existing = {}
-        for p in sorted(commands.iterdir()) if commands.is_dir() else []:
-            if not (p.name.casefold().startswith('axiarch-') and p.name.casefold().endswith('.md')):
-                continue
-            p = checked(root, p.relative_to(root).as_posix())
-            if not p.is_file():
-                raise ValueError(f'command is not a regular file: {p.name}')
-            existing[p.name] = p.read_bytes()
-        generated = {name for name, content in existing.items() if owned(content)}
-        existing_names = {name.casefold(): name for name in existing}
-        if len(existing_names) != len(existing):
-            raise ValueError('command names collide on case-insensitive filesystems')
-        desired = {}
-        if not args.clean:
-            lang = args.lang
-            if lang == 'auto':
-                lang = native_language(root)
-            library = checked(root, f'axiarch-prompts/{lang}')
-            if not library.is_dir():
-                raise ValueError('install the selected prompt library into the target first; --source does not copy it')
-            for rel in ('AXIARCH.md', f'axiarch-rules/{lang}/LOADING_PROTOCOL.md'):
-                if not checked(root, rel).is_file():
-                    raise ValueError('canonical protocol missing: ' + rel)
-            for p in sorted(library.glob('*/*.md')):
-                rel = p.relative_to(root).as_posix()
-                p = checked(root, rel)
-                if not p.is_file() or not re.fullmatch(r'[A-Za-z0-9_-]+', p.stem):
-                    raise ValueError(f'unsupported prompt filename: {rel}')
-                name = 'axiarch-' + p.stem.replace('_', '-').lower() + '.md'
-                if name in desired:
-                    raise ValueError(f'duplicate command name: {name}')
-                desired[name] = render(p, rel, lang)
-            if not desired:
-                raise ValueError('no canonical prompts found; existing commands retained')
-        # No deletions or replacements until the whole plan is safe.
-        conflicts = [name for name in desired if name.casefold() in existing_names
-                     and existing_names[name.casefold()] not in generated]
-        edited = [name for name, content in existing.items() if name not in generated and MARKER.encode() in content]
-        if conflicts or edited:
-            raise ValueError('preserved custom, edited or legacy commands; review/move them before retry: '
-                             + ', '.join(sorted(set(conflicts + edited))))
-        for name in sorted(generated - desired.keys()):
-            print(('Would remove: ' if args.dry_run else 'Remove: ') + name)
-            if not args.dry_run:
-                checked(root, '.claude/commands/' + name).unlink()
-        for name, content in desired.items():
-            if existing.get(name) == content:
-                continue
-            print(('Would generate: ' if args.dry_run else 'Generate: ') + name)
-            if not args.dry_run:
-                write_bytes(checked(root, '.claude/commands/' + name), content)
+        canonical = None if args.clean else _load_canonical_prompts(root, args.lang)
+        # Validate every selected adapter before modifying any file so --agent all stays atomic on conflicts.
+        claude_plan = _plan_claude_commands(root, canonical) if target_agent in ('claude', 'all') else None
+        agy_plan = _plan_antigravity_skills(root, canonical) if target_agent in ('antigravity', 'all') else None
+        if claude_plan is not None:
+            _apply_claude_commands(root, args, claude_plan)
+        if agy_plan is not None:
+            _apply_antigravity_skills(root, args, agy_plan)
         print('Preview only; no files changed.' if args.dry_run else 'Command file operation complete.')
-        print('Claude adapter output is not an agent execution test. Other agents: use the canonical prompt directly.')
+        print('Generated adapter output is not an agent execution test. All agents can also read canonical prompts directly.')
     return 0
 
 

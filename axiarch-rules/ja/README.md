@@ -144,6 +144,9 @@
     # prompt_pointer.md をポインターとして配置（本リポジトリの .agents/rules/ からコピー）
     # ※ 正本入口はAXIARCH.md。.agents/rules/にはポインターのみ配置。
     cp .agents/rules/prompt_pointer.md /path/to/your/project/.agents/rules/prompt_pointer.md
+
+    # hook補強を使う場合は .agents/hooks.json もコピー（axiarch-scripts/ のコピーが必要）
+    cp .agents/hooks.json /path/to/your/project/.agents/hooks.json
     ```
 
     > [!CAUTION]
@@ -169,6 +172,7 @@ your-project/
  ├── AXIARCH.md                   ← 正本入口
  ├── AGENTS.md                    ← AGENTS標準向けアダプター
  ├── .agents/
+ │    ├── hooks.json              ← Antigravity hook補強設定（任意）
  │    └── rules/
  │         └── prompt_pointer.md  ← AXIARCH.mdへのポインター
  ├── axiarch-rules/           ← ルール本体

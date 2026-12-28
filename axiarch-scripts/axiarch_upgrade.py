@@ -179,10 +179,10 @@ def run_locked(args):
     """
     root = Path(args.target).resolve(strict=True)
     path = upgrade_lock_path(root)
-    fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
     try:
         info = os.fstat(fd)
-        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid():
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_nlink != 1:
             raise ValueError("unsafe upgrade lock file")
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -387,10 +387,16 @@ def finalize(args):
               "pending": pending, "conflicts": conflicts, "failed": failed, "actions": lines,
               "exit_code": rc, "finished_at": datetime.now(timezone.utc).isoformat()}
     fd, tmp = tempfile.mkstemp(prefix=".hashes-", dir=meta)
-    with os.fdopen(fd, "w") as stream:
-        for rel, sha in sorted(hashes.items()):
-            stream.write(f"{sha}  {rel}\n")
-    os.replace(tmp, hash_path)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            for rel, sha in sorted(hashes.items()):
+                stream.write(f"{sha}  {rel}\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(tmp, hash_path)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
     atomic(meta / "upgrades" / args.run_id / "result.json", result)
     atomic(meta / "upgrade-result.json", result)
     # `version` retains the last confirmed complete version. Requested is never installed.
